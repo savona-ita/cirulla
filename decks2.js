@@ -189,27 +189,26 @@ const SK = '#f3c9a5';
 // ===== Notturno al neon =====
 {
   const C = { C: '#ff4f8b', Q: '#ffd23f', F: '#3dffb5', P: '#4fc3ff' };
-  const neon = (d, col) => `<g filter="url(#glow)"><path d="${d}" fill="none" stroke="${col}" stroke-width=".085" stroke-linejoin="round"/></g>`;
+  // bagliore fatto con due tratti (uno largo e trasparente sotto), senza filtri SVG: funziona su tutti i telefoni
+  const glow = (inner, col, w) => `<g fill="none" stroke="${col}" stroke-linecap="round" stroke-linejoin="round"><g stroke-width="${w * 3}" opacity=".28">${inner}</g><g stroke-width="${w}">${inner}</g></g>`;
   const suits = {
-    C: neon('M0 .42C-.9-.1-.5-.72 0-.28C.5-.72.9-.1 0 .42Z', C.C),
-    Q: neon('M0-.48L.36 0L0 .48L-.36 0Z', C.Q),
-    F: `<g filter="url(#glow)" fill="none" stroke="${C.F}" stroke-width=".08"><circle cy="-.24" r=".18"/><circle cx="-.24" cy=".08" r=".18"/><circle cx=".24" cy=".08" r=".18"/><path d="M0 .1V.46M-.14.46H.14"/></g>`,
-    P: neon('M0-.48C-.85.04-.44.56-.05.2L-.13.46H.13L.05.2C.44.56.85.04 0-.48Z', C.P)
+    C: glow('<path d="M0 .42C-.9-.1-.5-.72 0-.28C.5-.72.9-.1 0 .42Z"/>', C.C, .085),
+    Q: glow('<path d="M0-.48L.36 0L0 .48L-.36 0Z"/>', C.Q, .085),
+    F: glow('<circle cy="-.24" r=".18"/><circle cx="-.24" cy=".08" r=".18"/><circle cx=".24" cy=".08" r=".18"/><path d="M0 .1V.46M-.14.46H.14"/>', C.F, .08),
+    P: glow('<path d="M0-.48C-.85.04-.44.56-.05.2L-.13.46H.13L.05.2C.44.56.85.04 0-.48Z"/>', C.P, .085)
   };
-  const L = 'fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"';
-  const head = `<circle cx="36" cy="40" r="14" ${L}/><path d="M31 39h.1M41 39h.1" ${L} stroke-width="3.4"/><path d="M14 104C14 76 22 62 36 62C50 62 58 76 58 104" ${L}/>`;
+  const head = '<circle cx="36" cy="40" r="14"/><path d="M31 39h.1M41 39h.1"/><path d="M14 104C14 76 22 62 36 62C50 62 58 76 58 104"/>';
+  const g2 = inner => glow(inner, 'currentColor', 2.2);
   const figs = {
-    F: `<g filter="url(#glowF)">${head}<path d="M31 46Q36 50 41 46" ${L}/><path d="M20 30C22 18 50 18 52 30H20Z" ${L}/><path d="M52 30L62 32" ${L}/></g>`,
-    D: `<g filter="url(#glowF)">${head}<path d="M31 46Q36 50 41 46" ${L}/><path d="M22 40C18 56 22 62 28 60M50 40C54 56 50 62 44 60" ${L}/><path d="M28 24L32 18L36 23L40 18L44 24" ${L}/><path d="M22 104L28 74H44L50 104" ${L}/></g>`,
-    R: `<g filter="url(#glowF)">${head}<path d="M26 48C28 58 44 58 46 48" ${L}/><path d="M24 26L26 14L31 21L36 11L41 21L46 14L48 26Z" ${L}/><path d="M36 62V104M24 80H48" ${L}/></g>`
+    F: g2(head + '<path d="M31 46Q36 50 41 46"/><path d="M20 30C22 18 50 18 52 30H20Z"/><path d="M52 30L62 32"/>'),
+    D: g2(head + '<path d="M31 46Q36 50 41 46"/><path d="M22 40C18 56 22 62 28 60M50 40C54 56 50 62 44 60"/><path d="M28 24L32 18L36 23L40 18L44 24"/><path d="M22 104L28 74H44L50 104"/>'),
+    R: g2(head + '<path d="M26 48C28 58 44 58 46 48"/><path d="M24 26L26 14L31 21L36 11L41 21L46 14L48 26Z"/><path d="M36 62V104M24 80H48"/>')
   };
   A.addDeck('notturno', {
     name: 'Notturno', style: 'n', idx: IDX, colors: C, back: ['#0b0d16', '#1b1f33'], flip: true, font: 'Audiowide,Orbitron,Rubik,sans-serif',
     fig: ['Fante', 'Donna', 'Re'], bust: ['F', 'D', 'R'],
     face: '<rect x=".5" y=".5" width="99" height="139" rx="9" fill="#11131c" stroke="#2a2f45"/><rect x="4" y="4" width="92" height="132" rx="6" fill="none" stroke="#2a2f45"/>',
     figBg: '<rect x="17" y="13" width="66" height="104" rx="8" fill="#161a28" stroke="#2a2f45"/>'
-  }, '<filter id="glow" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation=".04" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
-     '<filter id="glowF" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation="1.6" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>' +
-     Object.entries(suits).map(([k, v]) => sym('sn' + k, S, v)).join('') + Object.entries(figs).map(([k, v]) => sym('fn' + k, F, v)).join(''));
+  }, Object.entries(suits).map(([k, v]) => sym('sn' + k, S, v)).join('') + Object.entries(figs).map(([k, v]) => sym('fn' + k, F, v)).join(''));
 }
 }
