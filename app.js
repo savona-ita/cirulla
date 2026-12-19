@@ -17,10 +17,7 @@ const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;
 const FULL = ['Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Fante', 'Donna', 'Re'];
 function cardHTML(c, cls = '', tag = 'div', attrs = '') {
   const name = CardArt.cardName(c);
-  if (cls.includes('mini')) {
-    const r = CardArt.idx()[c.v - 1], d = CardArt.deck(), s = d.ita || d.names || d.style ? `<svg class="ms"><use href="#${CardArt.symId(c.s)}" width="100%" height="100%"/></svg>` : E.SYM[c.s];
-    return `<div class="card mini ${red(c) ? 'r' : ''}" aria-label="${name}"><div class="tl">${r}<i>${s}</i></div></div>`;
-  }
+  if (cls.includes('mini')) return `<div class="card mini open-mini" aria-label="${name}">${CardArt.mini(c)}</div>`;
   const pv = c.pv ? `<span class="pv">vale ${CardArt.idx()[c.pv - 1]}</span>` : '';
   return `<${tag} class="card ${cls}" ${attrs} aria-label="${name}${c.pv ? ', vale ' + c.pv : ''}">${CardArt.svg(c, st && E.isMatta(st, c))}${pv}</${tag}>`;
 }

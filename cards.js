@@ -198,10 +198,13 @@ document.body.prepend(defs);
 const pip = (s, x, y, size, flip) =>
   `<use href="#${D.style ? 's' + D.style : D.ita ? 'si' : 'su'}${s}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"${flip ? ` transform="rotate(180 ${x} ${y})"` : ''}/>`;
 
-function svg(c, matta) {
-  const col = D.colors ? D.colors[c.s] : D.style === 'c' ? { C: '#c8102e', Q: '#d07a00', F: '#1f8a3a', P: '#4b2fb3' }[c.s]
+function colOf(c) {
+  return D.colors ? D.colors[c.s] : D.style === 'c' ? { C: '#c8102e', Q: '#d07a00', F: '#1f8a3a', P: '#4b2fb3' }[c.s]
     : D.style === 'r' ? { C: '#b3122a', Q: '#a86a00', F: '#2c3a4d', P: '#16348f' }[c.s]
     : D.ita ? INK : (c.s === 'C' || c.s === 'Q' ? RED : INK);
+}
+function svg(c, matta) {
+  const col = colOf(c);
   const ix = D.idx[c.v - 1];
   const idx = `<text x="10" y="19" text-anchor="middle" font-size="16" font-weight="800" font-family="${D.font || 'Rubik,system-ui,sans-serif'}">${ix}</text>${pip(c.s, 10, 28, D.ita ? 12 : 10)}`;
   let body = '';
@@ -252,7 +255,14 @@ const label = c => D.ita || D.names ? `${D.idx[c.v - 1]} di ${suitName(c.s)}` : 
 const cardName = c => `${['Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', ...D.fig][c.v - 1]} di ${suitName(c.s)}`;
 const figNames = () => D.fig;
 const symId = s => (D.style ? 's' + D.style : D.ita ? 'si' : 'su') + s;
+// carta piccola per le carte scoperte degli avversari: indice e seme ben visibili
+function mini(c) {
+  const col = colOf(c), dark = D.style === 'n' || D.style === 's';
+  return `<svg viewBox="0 0 40 56" fill="${col}" aria-hidden="true"><rect x=".5" y=".5" width="39" height="55" rx="5" fill="${dark ? '#11131c' : '#fffdf6'}" stroke="#cfc6b0"/>
+    <text x="20" y="21" text-anchor="middle" font-size="17" font-weight="800" font-family="Rubik,system-ui,sans-serif">${D.idx[c.v - 1]}</text>
+    <use href="#${symId(c.s)}" x="8" y="26" width="24" height="24"/></svg>`;
+}
 function addDeck(key, cfg, defsHTML) { DECKS[key] = cfg; if (defsHTML) defs.querySelector('defs').insertAdjacentHTML('beforeend', defsHTML); }
 const short = c => D.ita ? D.idx[c.v - 1] : D.idx[c.v - 1] + SSYM[c.s];
-window.CardArt = { svg, back, setDeck, addDeck, symId, label, cardName, suitName, figNames, short, DECKS, deck: () => D, idx: () => D.idx };
+window.CardArt = { svg, mini, back, setDeck, addDeck, symId, label, cardName, suitName, figNames, short, DECKS, deck: () => D, idx: () => D.idx };
 }
