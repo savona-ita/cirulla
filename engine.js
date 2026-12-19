@@ -22,7 +22,8 @@
   const label = c => RANKS[c.v - 1] + SYM[c.s];
   const teamOf = seat => seat % 2;
   const isMatta = (st, c) => !!st.mattaSuit && c.s === st.mattaSuit && c.v === 7;
-  const sum = a => a.reduce((t, c) => t + c.v, 0);
+  const val = c => c.pv || c.v; // valore in gioco: la Matta dopo la bussata tiene il valore dichiarato
+  const sum = a => a.reduce((t, c) => t + val(c), 0);
 
   function newGame(o) {
     o = o || {};
@@ -87,8 +88,8 @@
     if (cards.length !== 3) return null;
     const others = cards.filter(c => !isMatta(st, c));
     const m = cards.length - others.length;
-    if (others.every(c => c.v === others[0].v)) return { kind: 'decino', pts: 10 };
-    if (sum(others) + m < 10) return { kind: 'barsega', pts: 3 };
+    if (others.every(c => c.v === others[0].v)) return { kind: 'decino', pts: 10, mv: others.length ? others[0].v : 1 };
+    if (sum(others) + m < 10) return { kind: 'barsega', pts: 3, mv: 1 };
     return null;
   }
 
@@ -112,7 +113,10 @@
   function applyBuona(st, seat, b) {
     const h = st.hand;
     h.buone[teamOf(seat)] += b.pts;
-    h.hands[seat].forEach(c => { h.revealed[c.id] = true; });
+    h.hands[seat].forEach(c => {
+      h.revealed[c.id] = true;
+      if (isMatta(st, c) && b.mv !== 7) c.pv = b.mv;   // la Matta resta con il valore dichiarato
+    });
     const e = { type: 'buona', seat, kind: b.kind, pts: b.pts, cards: h.hands[seat].slice() };
     h.buoneLog.push(e);
     st.events.push(e);
@@ -138,7 +142,7 @@
     for (let m = 1; m < (1 << n); m++) {
       let s = 0;
       const ids = [];
-      for (let i = 0; i < n; i++) if (m >> i & 1) { s += table[i].v; ids.push(table[i].id); }
+      for (let i = 0; i < n; i++) if (m >> i & 1) { s += val(table[i]); ids.push(table[i].id); }
       if (s === target && ids.length >= minSize) out.push(ids);
     }
     return out;
@@ -148,12 +152,13 @@
   function options(st, c) {
     const T = st.hand.table;
     if (!T.length) return [];
-    if (c.v === 1 && !T.some(x => x.v === 1)) return [{ ids: T.map(x => x.id), kind: 'asso' }];
+    const cv = val(c);
+    if (cv === 1 && !T.some(x => val(x) === 1)) return [{ ids: T.map(x => x.id), kind: 'asso' }];
     const out = [];
-    const eq = T.filter(x => x.v === c.v);
+    const eq = T.filter(x => val(x) === cv);
     if (eq.length) eq.forEach(x => out.push({ ids: [x.id], kind: 'valore' }));
-    else subsets(T, c.v, 2).forEach(ids => out.push({ ids, kind: 'somma' }));
-    if (c.v < 15) subsets(T, 15 - c.v, 1).forEach(ids => out.push({ ids, kind: '15' }));
+    else subsets(T, cv, 2).forEach(ids => out.push({ ids, kind: 'somma' }));
+    if (cv < 15) subsets(T, 15 - cv, 1).forEach(ids => out.push({ ids, kind: '15' }));
     return out;
   }
 
@@ -273,12 +278,12 @@
     const S = sum(table), vals = new Set();
     if (S <= 10) vals.add(S);
     if (S < 15 && 15 - S <= 10) vals.add(15 - S);
-    if (!table.some(c => c.v === 1)) vals.add(1);
+    if (!table.some(c => val(c) === 1)) vals.add(1);
     let size = h.hands[nx].length;
     const lastRoundEnd = h.hands.every((x, i) => i === seat ? x.length <= 1 : x.length === 0);
     if (lastRoundEnd) { if (!h.deck.length) return 0; size = 3; }
     const rev = h.hands[nx].filter(c => h.revealed[c.id]);
-    if (rev.some(c => vals.has(c.v))) return 1;
+    if (rev.some(c => vals.has(val(c)))) return 1;
     const hidden = size - (lastRoundEnd ? 0 : rev.length);
     const pool = newDeck().filter(c => !known.has(c.id));
     const u = pool.length, k = pool.filter(c => vals.has(c.v)).length;
@@ -321,7 +326,7 @@
 
   const api = {
     SUITS, SYM, SUIT_NAME, RANKS, label, teamOf, isMatta, newGame, startHand,
-    options, play, chooseMove, canKnock, knock, scoreHand, buona, initialTable, primiera
+    val, options, play, chooseMove, canKnock, knock, scoreHand, buona, initialTable, primiera
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Cirulla = api;
