@@ -214,7 +214,7 @@
     const add = (name, val, pts) => rows.push({ name, val, pts });
     const cmp = (a, b, min) => a > b && a >= min ? [1, 0] : b > a && b >= min ? [0, 1] : [0, 0];
     add('Scope', h.scope.slice(), h.scope.slice());
-    add('Buone', h.buone.map(x => x ? '+' + x : '–'), h.buone.slice());
+    add('Bussate', h.buone.map(x => x ? '+' + x : '–'), h.buone.slice());
     const nc = P.map(p => p.length);
     add('Carte', nc, cmp(nc[0], nc[1], 21));
     const nd = P.map(p => p.filter(c => c.s === DEN).length);

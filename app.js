@@ -99,7 +99,7 @@ function render() {
   $('mine').classList.toggle('turn', turn === 0);
   const t0 = 0;
   const mySt = [...(st.dealer === 0 ? ['dai tu le carte'] : []), `${h.piles[t0].length} carte prese`, `${h.scope[t0]} scope`];
-  if (h.buone[t0]) mySt.push(`buone +${h.buone[t0]}`);
+  if (h.buone[t0]) mySt.push(`bussate +${h.buone[t0]}`);
   if (four) mySt.push(`avversari: ${h.piles[1].length} carte, ${h.scope[1]} scope`);
   $('mineSt').textContent = mySt.join(' · ');
   // azioni
@@ -267,7 +267,7 @@ function flip(old, o = {}) {
     } else if (o.deal) {
       const [ox, oy] = center(deck), [nx, ny] = center(n);
       e.animate([{ transform: `translate(${ox - nx}px,${oy - ny}px) scale(${deck.width / n.width}) rotate(-10deg)`, opacity: .4 }, { transform: 'none', opacity: 1 }],
-        { duration: 420, delay: 70 * k++, easing: EASE_OUT, fill: 'backwards' });
+        { duration: o.slow ? 700 : 420, delay: (o.slow ? 170 : 70) * k++, easing: EASE_OUT, fill: 'backwards' });
     }
   });
 }
@@ -326,7 +326,8 @@ async function beginHand() {
     $('app').classList.add('dealing'); render();
     await dealerFx(); if (st !== game) return;
     $('app').classList.remove('dealing');
-    flip(new Map(), { deal: true }); drainEvents();
+    flip(new Map(), { deal: true, slow: true }); drainEvents();
+    await pause(700 + 170 * document.querySelectorAll('#table .card, #hand .card').length); if (st !== game) return;
     if (ev) {
       setInfo(`In tavola fa <b>${ev.sum}</b>: ${ev.seat === 0 ? 'dai tu le carte e prendi' : esc(seatName(ev.seat)) + ' dà le carte e prende'} tutto`);
       await pause(900); if (st !== game) return;
