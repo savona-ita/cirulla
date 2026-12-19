@@ -100,15 +100,15 @@ function render() {
   if (four) mySt.push(`avversari: ${h.piles[1].length} carte, ${h.scope[1]} scope`);
   $('mineSt').textContent = mySt.join(' · ');
   // azioni
-  let act = '';
+  let act = myTurn && E.canKnock(st, 0) ? `<button class="chip knockBtn" data-knock="1">${FIST}Bussa</button>` : '';
   if (selCard) {
-    if (!opts.length) act = `<span class="hint">Niente da prendere: tocca la tavola per calare ${lab(selCard)}</span>`;
+    if (!opts.length) act += `<span class="hint">Niente da prendere: tocca la tavola per calare ${lab(selCard)}</span>`;
     else {
       const exact = comp.find(o => sameSet(o.ids, ui.pick));
-      if (exact) act = `<button class="chip" data-go="1">${optLabel(exact)}</button><span class="hint">oppure tocca altre carte</span>`;
-      else act = `<span class="hint">Tocca le carte da prendere in tavola</span>`;
+      if (exact) act += `<button class="chip" data-go="1">${optLabel(exact)}</button><span class="hint">oppure tocca altre carte</span>`;
+      else act += `<span class="hint">Tocca le carte da prendere in tavola</span>`;
     }
-  } else if (myTurn) act = '<span class="hint">Tocca una carta da giocare</span>';
+  } else if (myTurn) act += '<span class="hint">Tocca una carta da giocare</span>';
   $('actions').innerHTML = act;
 }
 
@@ -178,12 +178,66 @@ function nextToast() {
 function drainEvents() {
   for (const e of st.events) {
     const k = e.kind === 'decino' ? 'il decino' : 'la bàrsega';
-    if (e.type === 'buona') toast(`${e.seat === 0 ? 'Hai' : esc(seatName(e.seat)) + ' ha'} ${k} (+${e.pts}): ${e.cards.map(lab).join(' ')}`);
+    if (e.type === 'persa') toast(`Non hai bussato: ${k} persa (${e.pts} punti)`);
+    else if (e.type === 'buona' && e.seat !== 0) { knockFx(e.seat); toast(`${e.seat === 0 ? 'Hai' : esc(seatName(e.seat)) + ' ha'} ${k} (+${e.pts}): ${e.cards.map(lab).join(' ')}`); }
     else if (e.type === 'tavola' && false) toast(`In tavola fa ${e.sum}: ${e.seat === 0 ? 'fai' : esc(seatName(e.seat)) + ' fa'} ${e.scope === 2 ? 'due scope' : 'scopa'}`);
     else if (e.type === 'monte') toast('Due assi in tavola: carte a monte e nuova distribuzione');
     else if (e.type === 'deal') toast('Nuove carte');
   }
   st.events = [];
+}
+
+// ---------- bussata: una mano che fa toc toc toc ----------
+let actx = null;
+function audio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
+function tocSound() {
+  if (!actx || actx.state !== 'running') return;
+  const t = actx.currentTime, len = Math.floor(actx.sampleRate * .09);
+  const buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
+  const src = actx.createBufferSource(); src.buffer = buf;
+  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1100;
+  const g = actx.createGain(); g.gain.value = .9;
+  const o = actx.createOscillator(), og = actx.createGain();
+  o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(70, t + .08);
+  og.gain.setValueAtTime(.7, t); og.gain.exponentialRampToValueAtTime(.001, t + .12);
+  src.connect(f).connect(g).connect(actx.destination); o.connect(og).connect(actx.destination);
+  src.start(t); o.start(t); o.stop(t + .13);
+}
+const SK = 'fill="#f6d7b8" stroke="#14110f" stroke-width="2.2" stroke-linejoin="round"';
+const FIST = `<svg viewBox="0 0 120 100" aria-hidden="true">
+  <rect x="2" y="30" width="30" height="42" rx="3" fill="#1f4fa3" stroke="#14110f" stroke-width="2.2"/>
+  <path d="M5 36h24M5 66h24" stroke="#e9b425" stroke-width="3.5"/>
+  <rect x="26" y="24" width="62" height="56" rx="20" ${SK}/>
+  ${[0, 1, 2, 3].map(i => `<rect x="68" y="${26 + i * 13}" width="38" height="15" rx="7.5" ${SK}/>`).join('')}
+  <rect x="44" y="18" width="50" height="16" rx="8" ${SK} transform="rotate(-6 69 26)"/>
+  <path d="M100 30v2M100 43v2M100 56v2M100 69v2" stroke="#c98f6a" stroke-width="3" stroke-linecap="round"/>
+</svg>`;
+function knockFx(seat) {
+  const box = seat === 0 ? $('table') : seatEl(seat);
+  const r = box.getBoundingClientRect();
+  const d = document.createElement('div');
+  d.className = 'knock';
+  d.innerHTML = FIST + '<span class="toc">toc</span>';
+  const size = seat === 0 ? 120 : 76;
+  d.style.width = size + 'px';
+  d.style.left = (r.left + r.width / 2 - size / 2) + 'px';
+  d.style.top = (r.top + r.height / 2 - size * .6) + 'px';
+  document.body.appendChild(d);
+  const fist = d.querySelector('svg'), toc = d.querySelector('.toc');
+  if (RM) { setTimeout(() => d.remove(), 900); [0, 1, 2].forEach(i => setTimeout(tocSound, i * 260)); return; }
+  d.animate([{ opacity: 0, transform: 'translateY(-24px)' }, { opacity: 1, transform: 'none' }], { duration: 220, easing: EASE_OUT });
+  const up = 'rotate(-28deg) translate(-4px,-14px)';
+  fist.animate([
+    { transform: up, offset: 0 }, { transform: 'none', offset: .12, easing: 'ease-in' }, { transform: up, offset: .26 },
+    { transform: 'none', offset: .40, easing: 'ease-in' }, { transform: up, offset: .54 },
+    { transform: 'none', offset: .68, easing: 'ease-in' }, { transform: up, offset: .86 }, { transform: up, offset: 1 }
+  ], { duration: 1150, delay: 200, fill: 'both', easing: 'ease-out' });
+  [.12, .40, .68].forEach(k => setTimeout(() => {
+    tocSound();
+    toc.animate([{ opacity: 1, transform: 'translate(-50%,0) scale(.8)' }, { opacity: 0, transform: 'translate(-50%,-26px) scale(1.15)' }], { duration: 420, easing: 'ease-out' });
+  }, 200 + 1150 * k));
+  d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: 1450, fill: 'forwards' }).finished.then(() => d.remove());
 }
 
 // ---------- flusso ----------
@@ -365,7 +419,7 @@ function homeHTML() {
 const RULES = `<h2>Regole</h2><div class="rules">
 <p>Si gioca con 40 carte: dall’asso (1) al 7 valgono il loro numero, fante 8, donna 9, re 10. I quadri sono i denari. Ognuno riceve 3 carte alla volta e alla prima distribuzione vanno 4 carte scoperte in tavola: se sommano 15 il mazziere fa scopa, se sommano 30 ne fa due. Con due o più assi in tavola si ridistribuisce.</p>
 <p>Prendere è obbligatorio. Si prende una carta di pari valore (o, se non c’è, più carte che ne fanno la somma), oppure si fanno 15 sommando la carta giocata a una o più carte in tavola. L’asso, se in tavola non ci sono altri assi, prende tutto. Vuotare la tavola è scopa, tranne con l’ultima carta della smazzata; le carte rimaste vanno a chi ha preso per ultimo.</p>
-<p>Le buone si dichiarano da sole appena ricevute le carte, che restano scoperte: bàrsega (somma minore di 10) vale 3 punti, decino (tre carte uguali) 10. La Matta vale qualsiasi carta, ma solo per le buone e per il 15/30 iniziale.</p>
+<p>Le buone si dichiarano bussando: quando tocca a te, prima di giocare la prima delle tre carte, tocca il pulsante Bussa. Se non bussi, la buona è persa. Le carte di chi bussa restano scoperte. Il computer bussa da solo. Bàrsega (somma minore di 10) vale 3 punti, decino (tre carte uguali) 10. La Matta vale qualsiasi carta, ma solo per le buone e per il 15/30 iniziale.</p>
 <p>A fine smazzata: un punto per ogni scopa, per le carte (almeno 21), i denari (almeno 6), il settebello (7♦) e la primiera. La grande (J, Q, K di quadri) vale 5; la piccola (A, 2, 3 di quadri) vale 3 più uno per ogni carta che segue in scala fino al 7. Chi prende tutti i quadri fa capotto e vince subito. Si vince al punteggio scelto.</p>
 </div><button class="big" data-act="back">Indietro</button>`;
 
@@ -373,7 +427,7 @@ function showHome() { openPanel(homeHTML()); }
 
 function newGame(mode) {
   prefs.mode = mode;
-  st = E.newGame({ mode, mattaSuit: prefs.matta || null, target: prefs.target });
+  st = E.newGame({ mode, mattaSuit: prefs.matta || null, target: prefs.target, manual: true });
   ui.sel = null; ui.anim = null;
   setInfo(st.hand.turn === 0 ? 'Inizi tu' : `Inizia ${esc(seatName(st.hand.turn))}`);
   closePanel(); save(); beginHand();
@@ -388,6 +442,17 @@ $('hand').addEventListener('click', e => {
   render();
 });
 $('actions').addEventListener('click', e => {
+  if (e.target.closest('[data-knock]')) {
+    if (ui.moving || ui.anim) return;
+    audio();
+    const r = E.knock(st, 0);
+    if (r === null) return;
+    knockFx(0);
+    if (r) toast(`Bussi: ${r.kind === 'decino' ? 'decino' : 'bàrsega'}, +${r.pts} punti`);
+    else toast('Con queste carte non c’è niente da bussare');
+    st.events = []; save(); render();
+    return;
+  }
   if (!e.target.closest('[data-go]') || !ui.sel) return;
   playPick();
 });

@@ -32,7 +32,7 @@
       mattaSuit: o.mattaSuit === undefined ? 'C' : o.mattaSuit,
       target: o.target || 51,
       score: [0, 0], dealer: Math.floor((o.rnd || Math.random)() * n),
-      handNo: 0, phase: 'play', events: [], winner: null, lastScore: null
+      manual: !!o.manual, handNo: 0, phase: 'play', events: [], winner: null, lastScore: null
     };
     st.dealer = (st.dealer + n - 1) % n; // startHand avanza il mazziere
     startHand(st, o.rnd);
@@ -102,16 +102,35 @@
     for (let i = 0; i < st.n; i++) {
       const seat = (st.dealer + 1 + i) % st.n;
       const b = buona(st, h.hands[seat]);
-      if (b) {
-        h.buone[teamOf(seat)] += b.pts;
-        h.hands[seat].forEach(c => { h.revealed[c.id] = true; });
-        const e = { type: 'buona', seat, kind: b.kind, pts: b.pts, cards: h.hands[seat].slice() };
-        h.buoneLog.push(e);
-        st.events.push(e);
-      }
+      if (seat === 0 && st.manual) h.pending = b;     // il giocatore deve bussare da sé
+      else if (b) applyBuona(st, seat, b);
     }
     if (h.round > 1) st.events.push({ type: 'deal', round: h.round });
     h.turn = (st.dealer + 1) % st.n;
+  }
+
+  function applyBuona(st, seat, b) {
+    const h = st.hand;
+    h.buone[teamOf(seat)] += b.pts;
+    h.hands[seat].forEach(c => { h.revealed[c.id] = true; });
+    const e = { type: 'buona', seat, kind: b.kind, pts: b.pts, cards: h.hands[seat].slice() };
+    h.buoneLog.push(e);
+    st.events.push(e);
+  }
+
+  // Il giocatore bussa: vale solo con tre carte in mano, prima di giocarne una.
+  function canKnock(st, seat) {
+    const h = st.hand;
+    return st.phase === 'play' && h.turn === seat && h.hands[seat].length === 3 && h.knocked !== h.round;
+  }
+  function knock(st, seat) {
+    const h = st.hand;
+    if (!canKnock(st, seat)) return null;
+    h.knocked = h.round;
+    const b = h.pending;
+    h.pending = null;
+    if (b) applyBuona(st, seat, b);
+    return b || false;
   }
 
   function subsets(table, target, minSize) {
@@ -148,6 +167,10 @@
     const opts = options(st, card);
     hand.splice(i, 1);
     delete h.revealed[card.id];
+    if (seat === 0 && h.pending) {                     // non ha bussato: la buona è persa
+      st.events.push({ type: 'persa', kind: h.pending.kind, pts: h.pending.pts });
+      h.pending = null;
+    }
     const last = h.deck.length === 0 && h.hands.every(x => x.length === 0);
     const mv = { seat, card, taken: [], scopa: false, kind: null, last };
     if (opts.length) {
@@ -298,7 +321,7 @@
 
   const api = {
     SUITS, SYM, SUIT_NAME, RANKS, label, teamOf, isMatta, newGame, startHand,
-    options, play, chooseMove, scoreHand, buona, initialTable, primiera
+    options, play, chooseMove, canKnock, knock, scoreHand, buona, initialTable, primiera
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Cirulla = api;
