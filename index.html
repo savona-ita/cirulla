@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<title>Cirulla</title>
+<meta name="claude:search" content="Gioco di carte Cirulla per cellulare, la variante genovese della scopa. Si gioca da soli contro il computer oppure in coppia con il computer contro due avversari, su un tappeto verde con carte francesi. Prese per valore o per quindici, asso piglia tutto, bàrsega, decino e Matta, partita a 51 punti.">
+<meta name="theme-color" content="#0d4b31">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--felt:#0f5a3a;--felt2:#0a4129;--wood:#3a2116;--ink:#f6f1e3;--dim:#b9cdbf;--gold:#f2c14e;--red:#c8102e;--paper:#fffdf6;--cardink:#1d1d1f}
+:root[data-theme=dark]{--felt:#0b4a2f;--felt2:#073320}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:radial-gradient(120% 80% at 50% 40%,var(--felt) 0%,var(--felt2) 100%) fixed;color:var(--ink);font:16px/1.4 Rubik,system-ui,sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+button{font:inherit;color:inherit;cursor:pointer}
+button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
+#app{height:100dvh;max-width:600px;margin:0 auto;display:grid;grid-template-rows:auto auto minmax(0,1fr) auto auto auto;padding:env(safe-area-inset-top) max(10px,env(safe-area-inset-right)) env(safe-area-inset-bottom) max(10px,env(safe-area-inset-left));gap:6px}
+#bar{display:flex;align-items:center;gap:10px;padding:8px 2px 2px}
+#bar h1{margin:0;font-size:20px;font-weight:800;letter-spacing:.5px;color:var(--gold)}
+.sc{display:flex;gap:6px;margin-left:auto;align-items:center}
+.pill{background:rgba(0,0,0,.28);border-radius:999px;padding:5px 11px;font-weight:700;font-size:15px;white-space:nowrap}
+.pill small{font-weight:500;color:var(--dim);font-size:13px;margin-right:4px}
+.pill.us{box-shadow:inset 0 0 0 2px var(--gold)}
+#menuBtn{background:rgba(0,0,0,.28);border:0;border-radius:12px;width:44px;height:44px;font-size:20px}
+.seat{display:flex;flex-direction:column;align-items:center;gap:4px;padding:6px;border-radius:14px;transition:background .2s}
+.seat.turn{background:rgba(242,193,78,.16);box-shadow:inset 0 0 0 2px rgba(242,193,78,.6)}
+.seat .nm{font-size:14px;font-weight:700}
+.seat .st{font-size:13px;color:var(--dim)}
+.minis{display:flex;gap:4px;justify-content:center;min-height:calc(var(--mw)*1.4)}
+#mid{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:6px;align-items:center;min-height:0}
+#mid.two{grid-template-columns:minmax(0,1fr)}
+.side .minis{flex-direction:column;min-height:0}
+.side{width:72px}
+#table{min-height:100%;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:8px;padding:10px;border-radius:22px;background:rgba(0,0,0,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.07)}
+#table .empty{color:var(--dim);font-size:14px}
+#info{min-height:40px;text-align:center;font-size:15px;color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0 6px}
+#info b{color:var(--gold)}
+#mine{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 4px;border-radius:16px}
+#mine.turn{background:rgba(242,193,78,.12)}
+#hand{display:flex;gap:10px;justify-content:center;min-height:calc(var(--hw)*1.4)}
+#mineSt{font-size:13px;color:var(--dim)}
+#actions{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;min-height:52px;padding-bottom:8px}
+.chip{border:0;border-radius:14px;min-height:46px;padding:8px 16px;background:var(--gold);color:#2b1d05;font-weight:700;font-size:16px;box-shadow:0 3px 0 #a87b17}
+.chip.alt{background:var(--paper);color:var(--cardink);box-shadow:0 3px 0 #b8ad95}
+.chip:active{transform:translateY(2px);box-shadow:none}
+.hint{color:var(--dim);font-size:14px;align-self:center}
+/* carte */
+:root{--hw:min(24vw,108px);--tw:min(17vw,74px);--mw:28px}
+.card{--w:var(--tw);width:var(--w);aspect-ratio:5/7;border-radius:calc(var(--w)*.09);background:#fffdf6;color:var(--cardink);position:relative;box-shadow:0 2px 0 rgba(0,0,0,.25),0 6px 14px rgba(0,0,0,.25);flex:none;transition:transform .18s,box-shadow .18s,opacity .3s,filter .2s;border:0;padding:0;display:block}
+.card svg{display:block;width:100%;height:100%}
+.card.r{color:var(--red)}
+.card .tl{position:absolute;line-height:.95;font-weight:800;text-align:center;top:8%;left:12%;font-size:calc(var(--w)*.34)}
+.card .tl i{display:block;font-style:normal;font-size:.8em}
+.card.hand{--w:var(--hw)}
+.card.mini{--w:var(--mw)}
+.back{background:repeating-linear-gradient(45deg,#8e1b24 0 6px,#a8262f 6px 12px);box-shadow:inset 0 0 0 3px var(--paper),0 2px 6px rgba(0,0,0,.3)}
+.card.sel{transform:translateY(-14px);box-shadow:0 0 0 3px var(--gold),0 12px 22px rgba(0,0,0,.35)}
+.card.can{box-shadow:0 0 0 2px rgba(242,193,78,.7),0 6px 14px rgba(0,0,0,.25)}
+.card.no{filter:brightness(.6)}
+#table.drop{box-shadow:inset 0 0 0 3px var(--gold);cursor:pointer}
+.card.take{box-shadow:0 0 0 4px var(--gold),0 6px 14px rgba(0,0,0,.25);transform:scale(1.04)}
+.card.inc{box-shadow:0 0 0 4px #fff,0 8px 18px rgba(0,0,0,.35);animation:pop .3s}
+.card.go{opacity:.35;transform:scale(.9)}
+@keyframes pop{from{transform:scale(.6) translateY(30px);opacity:.3}}
+button.card:disabled{cursor:default}
+.cnt{font-size:13px;color:var(--dim)}
+/* pannelli */
+#ov{position:fixed;inset:0;background:rgba(4,22,14,.72);display:grid;place-items:center;padding:16px;z-index:10}
+#ov[hidden]{display:none}
+.panel{background:#fbf7ec;color:#1f2a22;border-radius:22px;width:min(100%,440px);max-height:calc(100dvh - 32px);overflow:auto;padding:22px 20px;box-shadow:0 20px 50px rgba(0,0,0,.5)}
+.panel h2{margin:0 0 4px;font-size:32px;line-height:1.05;color:#0d4b31}
+.panel h3{margin:18px 0 8px;font-size:17px}
+.panel p{margin:6px 0;font-size:16px}
+.modes{display:grid;gap:10px;margin-top:14px}
+.mode{display:flex;gap:12px;align-items:center;text-align:left;background:#fff;border:2px solid #d9d1bd;border-radius:16px;padding:12px 14px;min-height:64px}
+.mode b{display:block;font-size:17px}
+.mode span{font-size:14px;color:#55615a}
+.mode .ic{flex:none;font-size:24px;width:44px;text-align:center;color:#0d4b31}
+.mode:hover{border-color:#0d4b31}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin-top:4px}
+.opt{border:2px solid #d9d1bd;background:#fff;border-radius:12px;min-height:44px;padding:6px 12px;font-size:16px;color:#1f2a22}
+.opt.on{border-color:#0d4b31;background:#0d4b31;color:#fff}
+.big{display:block;width:100%;margin-top:16px;border:0;border-radius:14px;min-height:50px;background:#0d4b31;color:#fff;font-weight:700;font-size:17px}
+.big.sec{background:#e9e2d0;color:#1f2a22}
+table{width:100%;border-collapse:collapse;margin-top:10px;font-size:15px}
+th,td{padding:7px 6px;text-align:center;border-bottom:1px solid #e3dccb}
+th:first-child,td:first-child{text-align:left}
+td.p{font-weight:700;color:#0d4b31}
+tr.tot td{font-weight:800;font-size:17px;border-bottom:0}
+.muted{color:#55615a;font-size:14px}
+.toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);background:var(--gold);color:#2b1d05;font-weight:700;padding:10px 18px;border-radius:14px;box-shadow:0 8px 20px rgba(0,0,0,.35);z-index:20;max-width:92vw;text-align:center;animation:tin .25s}
+@keyframes tin{from{opacity:0;transform:translate(-50%,-10px)}}
+.rules p{font-size:15px}
+@media (max-height:640px){:root{--hw:min(21vw,88px);--tw:min(14vw,60px);--mw:22px}#bar h1{display:none}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+  <header id="bar">
+    <button id="menuBtn" aria-label="Menu">☰</button>
+    <h1>Cirulla</h1>
+    <div class="sc" id="score"></div>
+  </header>
+  <section id="top" class="seat"></section>
+  <div id="mid">
+    <section id="left" class="seat side"></section>
+    <section id="table" aria-label="Tavola"></section>
+    <section id="right" class="seat side"></section>
+  </div>
+  <div id="info"></div>
+  <section id="mine"><div id="hand"></div><div id="mineSt"></div></section>
+  <div id="actions"></div>
+</div>
+<div id="ov" hidden><div class="panel" id="panel"></div></div>
+<script src="engine.js"></script>
+<script src="cards.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
