@@ -18,7 +18,7 @@ const FULL = ['Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Fante'
 function cardHTML(c, cls = '', tag = 'div', attrs = '') {
   const name = CardArt.cardName(c);
   if (cls.includes('mini')) {
-    const r = CardArt.idx()[c.v - 1], s = CardArt.deck().ita ? `<svg class="ms" viewBox="-.5 -.5 1 1"><use href="#si${c.s}"/></svg>` : E.SYM[c.s];
+    const r = CardArt.idx()[c.v - 1], d = CardArt.deck(), s = d.ita || d.names || d.style ? `<svg class="ms"><use href="#${CardArt.symId(c.s)}" width="100%" height="100%"/></svg>` : E.SYM[c.s];
     return `<div class="card mini ${red(c) ? 'r' : ''}" aria-label="${name}"><div class="tl">${r}<i>${s}</i></div></div>`;
   }
   const pv = c.pv ? `<span class="pv">vale ${CardArt.idx()[c.pv - 1]}</span>` : '';
@@ -458,7 +458,7 @@ function homeHTML() {
 }
 
 const RULES = () => `<h2>Regole</h2><div class="rules">
-<p>Si gioca con 40 carte: dall’asso (1) al 7 valgono il loro numero, ${CardArt.figNames().map((f, i) => f.toLowerCase() + ' ' + (8 + i)).join(', ')}. ${CardArt.deck().ita ? '' : 'I quadri sono i denari.'} Ognuno riceve 3 carte alla volta e alla prima distribuzione vanno 4 carte scoperte in tavola: se sommano 15 il mazziere fa scopa, se sommano 30 ne fa due. Con due o più assi in tavola si ridistribuisce.</p>
+<p>Si gioca con 40 carte: dall’asso (1) al 7 valgono il loro numero, ${CardArt.figNames().map((f, i) => f.toLowerCase() + ' ' + (8 + i)).join(', ')}. ${CardArt.deck().ita ? '' : `I ${CardArt.suitName('Q')} valgono come i denari.`} Ognuno riceve 3 carte alla volta e alla prima distribuzione vanno 4 carte scoperte in tavola: se sommano 15 il mazziere fa scopa, se sommano 30 ne fa due. Con due o più assi in tavola si ridistribuisce.</p>
 <p>Prendere è obbligatorio. Si prende una carta di pari valore (o, se non c’è, più carte che ne fanno la somma), oppure si fanno 15 sommando la carta giocata a una o più carte in tavola. L’asso, se in tavola non ci sono altri assi, prende tutto. Vuotare la tavola è scopa, tranne con l’ultima carta della smazzata; le carte rimaste vanno a chi ha preso per ultimo.</p>
 <p>Le buone si dichiarano bussando: quando tocca a te, prima di giocare la prima delle tre carte, tocca il pulsante Bussa. Se non bussi, la buona è persa. Le carte di chi bussa restano scoperte. Il computer bussa da solo. Bàrsega (somma minore di 10) vale 3 punti, decino (tre carte uguali) 10. La Matta vale qualsiasi carta, ma solo per le bussate e per il 15/30 iniziale. Dopo una bussata tiene il valore dichiarato anche quando la giochi: nella bàrsega vale asso (e prende tutto se in tavola non ci sono assi), nel decino vale come le altre due carte.</p>
 <p>A fine smazzata: un punto per ogni scopa, per le carte (almeno 21), i denari (almeno 6), il settebello (${lab({ s: 'Q', v: 7 })}) e la primiera. La grande (${CardArt.figNames().join(', ').toLowerCase()} di ${CardArt.suitName('Q')}) vale 5; la piccola (asso, 2 e 3 di ${CardArt.suitName('Q')}) vale 3 più uno per ogni carta che segue in scala fino al 7. Chi prende tutti i ${CardArt.suitName('Q')} fa capotto e vince subito. Si vince al punteggio scelto.</p>

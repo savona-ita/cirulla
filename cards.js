@@ -199,7 +199,7 @@ const pip = (s, x, y, size, flip) =>
   `<use href="#${D.style ? 's' + D.style : D.ita ? 'si' : 'su'}${s}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"${flip ? ` transform="rotate(180 ${x} ${y})"` : ''}/>`;
 
 function svg(c, matta) {
-  const col = D.style === 'c' ? { C: '#c8102e', Q: '#d07a00', F: '#1f8a3a', P: '#4b2fb3' }[c.s]
+  const col = D.colors ? D.colors[c.s] : D.style === 'c' ? { C: '#c8102e', Q: '#d07a00', F: '#1f8a3a', P: '#4b2fb3' }[c.s]
     : D.style === 'r' ? { C: '#b3122a', Q: '#a86a00', F: '#2c3a4d', P: '#16348f' }[c.s]
     : D.ita ? INK : (c.s === 'C' || c.s === 'Q' ? RED : INK);
   const ix = D.idx[c.v - 1];
@@ -209,11 +209,11 @@ function svg(c, matta) {
     body = D.ita ? `<circle cx="50" cy="70" r="30" fill="none" stroke="${GOLD}" stroke-width="1.5" opacity=".7"/>${pip(c.s, 50, 70, 50)}`
       : `<circle cx="50" cy="70" r="27" fill="none" stroke="${col}" stroke-width="1.2" opacity=".5"/><circle cx="50" cy="70" r="23" fill="none" stroke="${GOLD}" stroke-width="1.5"/>${pip(c.s, 50, 70, 36)}`;
   } else if (c.v <= 7) {
-    body = PIPS[c.v].map(([x, y]) => pip(c.s, x, y, D.ita ? 24 : D.style === 'c' ? 23 : 21, !D.ita && D.style !== 'c' && y > 72)).join('');
+    body = PIPS[c.v].map(([x, y]) => pip(c.s, x, y, D.pipSize || (D.ita ? 24 : D.style === 'c' ? 23 : 21), D.flip !== undefined ? D.flip && y > 72 : !D.ita && D.style !== 'c' && y > 72)).join('');
   } else if (D.style) {
     const k = D.bust[c.v - 8];
-    const fr = D.style === 'r' ? `<path d="M22 13H78L84 19V121L78 127H22L16 121V19Z" fill="#dfe7f1" stroke="#2c3a4d" stroke-width="1.4"/><path d="M16 96H84" stroke="#9aa8b8" stroke-width="1"/>` : '<ellipse cx="50" cy="66" rx="34" ry="44" fill="#fff" opacity=".55"/>';
-    body = `${fr}<use href="#f${D.style}${k}" x="18" y="14" width="64" height="100"/>${pip(c.s, 74, 120, 16)}`;
+    const fr = D.figBg !== undefined ? D.figBg : D.style === 'r' ? `<path d="M22 13H78L84 19V121L78 127H22L16 121V19Z" fill="#dfe7f1" stroke="#2c3a4d" stroke-width="1.4"/><path d="M16 96H84" stroke="#9aa8b8" stroke-width="1"/>` : '<ellipse cx="50" cy="66" rx="34" ry="44" fill="#fff" opacity=".55"/>';
+    body = `${fr}<use href="#f${D.style}${k}" x="18" y="14" width="64" height="100" style="color:${col}"/>${pip(c.s, 74, 120, 16)}`;
   } else if (D.ita) {
     const k = D.bust[c.v - 8];
     const fr = D.frame ? `<rect x="17" y="13" width="66" height="114" rx="3" fill="#fbf1d6" stroke="${INK}" stroke-width="1.4"/><rect x="20" y="16" width="60" height="108" rx="2" fill="none" stroke="${RED}" stroke-width=".8"/>` : '';
@@ -228,7 +228,7 @@ function svg(c, matta) {
   }
   const star = matta ? `<path d="M88 6l1.8 3.9 4.2.5-3.1 2.9.8 4.2-3.7-2.1-3.7 2.1.8-4.2-3.1-2.9 4.2-.5z" fill="${GOLD}" stroke="#8a6410" stroke-width=".6"/>` : '';
   const br = D.ita || D.style === 'c' ? '' : `<g transform="rotate(180 50 70)">${idx}</g>`;
-  const face = D.style === 'c' ? '<rect x=".8" y=".8" width="98.4" height="138.4" rx="12" fill="url(#gCream)" stroke="#e9c98f" stroke-width="1.6"/>'
+  const face = D.face ? D.face : D.style === 'c' ? '<rect x=".8" y=".8" width="98.4" height="138.4" rx="12" fill="url(#gCream)" stroke="#e9c98f" stroke-width="1.6"/>'
     : D.style === 'r' ? '<rect x=".5" y=".5" width="99" height="139" rx="7" fill="url(#gPanel)" stroke="#5b6b7d"/><path d="M6 46H14M86 46H94M6 94H14M86 94H94" stroke="#9aa8b8" stroke-width="1"/>' + [[6, 6], [94, 6], [6, 134], [94, 134]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#8796aa"/>`).join('')
     : '<rect x=".5" y=".5" width="99" height="139" rx="9" fill="#fffdf6" stroke="#cfc6b0"/>';
   return `<svg viewBox="0 0 100 140" fill="${col}" aria-hidden="true">
@@ -247,10 +247,12 @@ function setDeck(name) {
   }
 }
 setDeck('genovesi');
-const suitName = s => SNAME[D.ita ? 'it' : 'fr'][s];
-const label = c => D.ita ? `${D.idx[c.v - 1]} di ${suitName(c.s)}` : D.idx[c.v - 1] + SSYM[c.s];
+const suitName = s => D.names ? D.names[s] : SNAME[D.ita ? 'it' : 'fr'][s];
+const label = c => D.ita || D.names ? `${D.idx[c.v - 1]} di ${suitName(c.s)}` : D.idx[c.v - 1] + SSYM[c.s];
 const cardName = c => `${['Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', ...D.fig][c.v - 1]} di ${suitName(c.s)}`;
 const figNames = () => D.fig;
+const symId = s => (D.style ? 's' + D.style : D.ita ? 'si' : 'su') + s;
+function addDeck(key, cfg, defsHTML) { DECKS[key] = cfg; if (defsHTML) defs.querySelector('defs').insertAdjacentHTML('beforeend', defsHTML); }
 const short = c => D.ita ? D.idx[c.v - 1] : D.idx[c.v - 1] + SSYM[c.s];
-window.CardArt = { svg, back, setDeck, label, cardName, suitName, figNames, short, DECKS, deck: () => D, idx: () => D.idx };
+window.CardArt = { svg, back, setDeck, addDeck, symId, label, cardName, suitName, figNames, short, DECKS, deck: () => D, idx: () => D.idx };
 }
