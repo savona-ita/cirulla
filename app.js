@@ -71,9 +71,9 @@ function render() {
   const can = new Set(comp.flatMap(o => o.ids));
   let tbl;
   if (ui.anim) {
-    const take = new Set(ui.anim.ids), go = ui.anim.go ? ' go' : '';
-    tbl = h.table.map(c => cardHTML(c, take.has(c.id) ? 'take' + go : '')).join('') +
-      cardHTML(ui.anim.card, 'inc' + (go && ui.anim.ids.length ? go : ''));
+    const take = new Set(ui.anim.ids);
+    tbl = h.table.map(c => cardHTML(c, take.has(c.id) ? 'take' : '', 'div', `data-t="${c.id}"`)).join('') +
+      cardHTML(ui.anim.card, 'inc', 'div', `data-t="${ui.anim.card.id}"`);
   } else {
     tbl = h.table.map(c => {
       let k = '';
@@ -183,28 +183,111 @@ function drainEvents() {
 }
 
 // ---------- flusso ----------
-function doMove(seat, cardId, optIdx) {
-  const h = st.hand, c = h.hands[seat].find(x => x.id === cardId);
+// ---------- animazioni (FLIP: ogni carta scivola dalla posizione vecchia alla nuova) ----------
+const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
+const pause = ms => new Promise(r => setTimeout(r, RM ? Math.min(ms, 150) : ms));
+const EASE_OUT = 'cubic-bezier(.2,.8,.2,1)', EASE_IN = 'cubic-bezier(.55,0,.8,.3)';
+const keyOf = e => e.dataset.t ? 't' + e.dataset.t : 'h' + e.dataset.id;
+const tracked = () => document.querySelectorAll('#table [data-t], #hand [data-id]');
+function rects() { const m = new Map(); tracked().forEach(e => m.set(keyOf(e), e.getBoundingClientRect())); return m; }
+const center = r => [r.left + r.width / 2, r.top + r.height / 2];
+function flip(old, o = {}) {
+  if (RM) return;
+  const deck = $('deck').getBoundingClientRect();
+  let k = 0;
+  tracked().forEach(e => {
+    const key = keyOf(e);
+    if (key === o.skip) return;
+    const n = e.getBoundingClientRect(), r = old.get(key);
+    if (r) {
+      const [ox, oy] = center(r), [nx, ny] = center(n), s = r.width / n.width;
+      if (Math.abs(ox - nx) < 1 && Math.abs(oy - ny) < 1 && Math.abs(s - 1) < .01) return;
+      e.animate([{ transform: `translate(${ox - nx}px,${oy - ny}px) scale(${s})` }, { transform: 'none' }], { duration: o.dur || 340, easing: EASE_OUT });
+    } else if (o.deal) {
+      const [ox, oy] = center(deck), [nx, ny] = center(n);
+      e.animate([{ transform: `translate(${ox - nx}px,${oy - ny}px) scale(${deck.width / n.width}) rotate(-10deg)`, opacity: .4 }, { transform: 'none', opacity: 1 }],
+        { duration: 420, delay: 70 * k++, easing: EASE_OUT, fill: 'backwards' });
+    }
+  });
+}
+function seatEl(seat) {
+  if (seat === 0) return $('mine');
+  if (st.n === 2) return $('top');
+  return seat === 1 ? $('right') : seat === 2 ? $('top') : $('left');
+}
+function scopaFx() {
+  const t = $('table');
+  t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
+  if (navigator.vibrate) try { navigator.vibrate([40, 40, 60]); } catch (e) {}
+  if (RM) return;
+  const [x, y] = center(t.getBoundingClientRect());
+  const d = document.createElement('div');
+  d.className = 'scopa'; d.textContent = 'Scopa!';
+  d.style.left = x + 'px'; d.style.top = y + 'px';
+  document.body.appendChild(d);
+  d.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.4) rotate(-8deg)' },
+    { opacity: 1, transform: 'translate(-50%,-50%) scale(1.1) rotate(-3deg)', offset: .3 },
+    { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(-3deg)', offset: .75 },
+    { opacity: 0, transform: 'translate(-50%,-80%) scale(1) rotate(-3deg)' }], { duration: 1300, easing: 'ease-out' }).finished.then(() => d.remove());
+}
+
+async function doMove(seat, cardId, optIdx) {
+  if (ui.moving) return;
+  ui.moving = true;
+  try { await animateMove(seat, cardId, optIdx); } finally { ui.moving = false; }
+  step();
+}
+async function animateMove(seat, cardId, optIdx) {
+  const game = st, h = st.hand, c = h.hands[seat].find(x => x.id === cardId);
   const opts = E.options(st, c);
+  const ids = opts.length ? opts[Math.min(optIdx, opts.length - 1)].ids : [];
+  // 1. da dove parte la carta: dalla mano o dal posto dell'avversario
+  const old = rects();
+  let src = old.get('h' + cardId);
+  if (seat !== 0) { const el = seatEl(seat), m = el.querySelector('.minis .card:last-child'); src = (m || el).getBoundingClientRect(); }
   ui.sel = null; ui.pick = [];
-  ui.anim = { seat, card: c, ids: opts.length ? opts[Math.min(optIdx, opts.length - 1)].ids : [] };
+  ui.anim = { seat, card: c, ids };
   render();
-  const wait = seat === 0 ? 420 : 850;
-  ui.timer = setTimeout(() => {
-    ui.anim.go = true; render();
-    ui.timer = setTimeout(() => {
-      ui.anim = null;
-      const mv = E.play(st, seat, cardId, optIdx);
-      setInfo(describe(mv));
-      if (mv.scopa && navigator.vibrate) try { navigator.vibrate(60); } catch (e) {}
-      save(); render(); drainEvents(); step();
-    }, ui.anim.ids.length ? 380 : 120);
-  }, wait);
+  flip(old, { skip: 't' + c.id });
+  // 2. la carta scivola sulla tavola, con una leggera rotazione che si raddrizza
+  const inc = $('table').querySelector(`[data-t="${c.id}"]`);
+  if (inc && src && !RM) {
+    const n = inc.getBoundingClientRect(), [sx, sy] = center(src), [nx, ny] = center(n);
+    await inc.animate([{ transform: `translate(${sx - nx}px,${sy - ny}px) scale(${src.width / n.width}) rotate(${seat === 0 ? -7 : 9}deg)` },
+      { transform: 'none' }], { duration: seat === 0 ? 340 : 440, easing: EASE_OUT }).finished;
+  } else await pause(200);
+  if (st !== game) return;
+  // 3. pausa: la carta giocata e quelle prese si illuminano insieme
+  if (ids.length) {
+    inc && inc.classList.add('take');
+    await pause(seat === 0 ? 420 : 560);
+    if (st !== game) return;
+    // 4. le carte prese scivolano tutte assieme verso chi ha preso
+    const dest = center(seatEl(seat).getBoundingClientRect());
+    const els = [inc, ...ids.map(id => $('table').querySelector(`[data-t="${id}"]`))].filter(Boolean);
+    await Promise.all(els.map((e, i) => {
+      const [x, y] = center(e.getBoundingClientRect());
+      e.classList.add('fly');
+      return RM ? null : e.animate([{ transform: 'none', opacity: 1 },
+        { transform: `translate(${dest[0] - x}px,${dest[1] - y}px) scale(.38) rotate(${i % 2 ? 8 : -8}deg)`, opacity: .15 }],
+        { duration: 440, delay: i * 45, easing: EASE_IN, fill: 'forwards' }).finished;
+    }));
+  } else await pause(seat === 0 ? 80 : 250);
+  if (st !== game) return;
+  // 5. si applica la mossa; le carte rimaste si riassestano con calma
+  const before = rects(), round = h.round;
+  ui.anim = null;
+  const mv = E.play(st, seat, cardId, optIdx);
+  setInfo(describe(mv));
+  save(); render();
+  flip(before, { dur: 420, deal: st.phase === 'play' && st.hand.round !== round });
+  if (mv.scopa) scopaFx();
+  drainEvents();
 }
 
 function step() {
   clearTimeout(ui.timer);
-  if (!st) return;
+  if (!st || ui.moving) return;
   if (st.phase === 'handEnd' || st.phase === 'gameOver') { ui.timer = setTimeout(showHandEnd, 700); return; }
   const t = st.hand.turn;
   if (t !== 0) ui.timer = setTimeout(() => { const m = E.chooseMove(st, t); doMove(t, m.cardId, m.opt); }, 500);
@@ -263,7 +346,7 @@ function newGame(mode) {
   st = E.newGame({ mode, mattaSuit: prefs.matta || null, target: prefs.target });
   ui.sel = null; ui.anim = null;
   setInfo(st.hand.turn === 0 ? 'Inizi tu' : `Inizia ${esc(seatName(st.hand.turn))}`);
-  closePanel(); save(); render(); drainEvents(); step();
+  closePanel(); save(); render(); flip(new Map(), { deal: true }); drainEvents(); step();
 }
 
 // ---------- eventi ----------
@@ -316,8 +399,8 @@ $('panel').addEventListener('click', e => {
   if (a === 'rules') openPanel(RULES);
   else if (a === 'back') showHome();
   else if (a === 'close') closePanel();
-  else if (a === 'resume') { closePanel(); if (ui.anim) { ui.anim = null; render(); } step(); }
-  else if (a === 'next') { E.startHand(st); setInfo(`Smazzata ${st.handNo}: dà le carte ${esc(seatName(st.dealer))}`); closePanel(); save(); render(); drainEvents(); step(); }
+  else if (a === 'resume') { closePanel(); step(); }
+  else if (a === 'next') { E.startHand(st); setInfo(`Smazzata ${st.handNo}: dà le carte ${esc(seatName(st.dealer))}`); closePanel(); save(); render(); flip(new Map(), { deal: true }); drainEvents(); step(); }
   else if (a === 'again') newGame(st.mode);
   else if (a === 'home') showHome();
 });

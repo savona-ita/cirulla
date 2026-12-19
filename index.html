@@ -70,10 +70,13 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .card.can{box-shadow:0 0 0 2px rgba(242,193,78,.7),0 6px 14px rgba(0,0,0,.25)}
 .card.no{filter:brightness(.6)}
 #table.drop{box-shadow:inset 0 0 0 3px var(--gold);cursor:pointer}
-.card.take{box-shadow:0 0 0 4px var(--gold),0 6px 14px rgba(0,0,0,.25);transform:scale(1.04)}
-.card.inc{box-shadow:0 0 0 4px #fff,0 8px 18px rgba(0,0,0,.35);animation:pop .3s}
-.card.go{opacity:.35;transform:scale(.9)}
-@keyframes pop{from{transform:scale(.6) translateY(30px);opacity:.3}}
+.card.take{box-shadow:0 0 0 4px var(--gold),0 0 22px 4px rgba(242,193,78,.55)}
+.card.inc{box-shadow:0 0 0 3px #fff,0 10px 22px rgba(0,0,0,.4);z-index:2}
+.card.inc.take{box-shadow:0 0 0 4px var(--gold),0 0 22px 4px rgba(242,193,78,.55)}
+.fly{z-index:5;position:relative}
+#table.flash{animation:flash .9s ease-out}
+@keyframes flash{30%{box-shadow:inset 0 0 0 4px var(--gold),0 0 40px 6px rgba(242,193,78,.45)}}
+.scopa{position:fixed;z-index:15;pointer-events:none;font-weight:800;font-size:56px;color:var(--gold);text-shadow:0 3px 0 #6b4a05,0 10px 30px rgba(0,0,0,.5);transform:translate(-50%,-50%)}
 button.card:disabled{cursor:default}
 .cnt{font-size:13px;color:var(--dim)}
 /* pannelli */
