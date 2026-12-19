@@ -1,4 +1,5 @@
-/* Carte disegnate in SVG, quattro mazzi: genovesi, francesi, napoletane, piacentine.
+/* Carte disegnate in SVG, cinque mazzi: genovesi, francesi, napoletane, cartoon, robot.
+   Cartoon e Robot hanno personaggi originali, solo ispirati a uno stile.
    Gli id dei semi restano C, Q, F, P (cuori/coppe, quadri/denari, fiori/bastoni, picche/spade).
    Espone window.CardArt. */
 {
@@ -68,6 +69,89 @@ const FULLFIG = {
 // busto del cavaliere: elmo con pennacchio
 BUST.C = robe(BLUE, GOLD, RED) + face(`<path d="M28.6 25C27.5 17 44.5 17 43.6 25L43 28C41 21 31 21 29 28Z" fill="#3b2414" ${LINE}/>`) + `<path d="M27 19C27 8 45 8 45 19L45 21H27Z" fill="#b9c2cc" ${LINE}/><path d="M36 9C40 0 50 2 52 -1C50 8 44 10 37 11Z" fill="${RED}" ${LINE}/>`;
 
+
+// ---- mazzo Cartoon: forme tonde, sfumature morbide, occhi grandi (personaggi originali) ----
+const GRAD = `
+  <radialGradient id="gSkin" cx=".4" cy=".35" r=".7"><stop offset="0" stop-color="#ffe3c8"/><stop offset="1" stop-color="#e9a87e"/></radialGradient>
+  <radialGradient id="gRedC" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ff7a7a"/><stop offset="1" stop-color="#c8102e"/></radialGradient>
+  <radialGradient id="gGoldC" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#ffe680"/><stop offset="1" stop-color="#e59a00"/></radialGradient>
+  <radialGradient id="gGreenC" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#8ef07a"/><stop offset="1" stop-color="#1f8a3a"/></radialGradient>
+  <radialGradient id="gPurpC" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#b9a2ff"/><stop offset="1" stop-color="#4b2fb3"/></radialGradient>
+  <radialGradient id="gBlueC" cx=".35" cy=".3" r=".8"><stop offset="0" stop-color="#8fd3ff"/><stop offset="1" stop-color="#1f5fc8"/></radialGradient>
+  <radialGradient id="gCream" cx=".5" cy=".4" r=".75"><stop offset="0" stop-color="#fffaf0"/><stop offset="1" stop-color="#ffe6bf"/></radialGradient>
+  <linearGradient id="gMetal" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#f4f7fb"/><stop offset=".5" stop-color="#b8c4d2"/><stop offset="1" stop-color="#7d8ba0"/></linearGradient>
+  <linearGradient id="gPanel" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#eef3f9"/><stop offset="1" stop-color="#cbd6e3"/></linearGradient>
+  <linearGradient id="gRedM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ff5a5a"/><stop offset="1" stop-color="#a10d22"/></linearGradient>
+  <linearGradient id="gBlueM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#4f8cff"/><stop offset="1" stop-color="#16348f"/></linearGradient>
+  <linearGradient id="gGoldM" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe066"/><stop offset="1" stop-color="#d18a00"/></linearGradient>`;
+const shine = '<ellipse cx="-.14" cy="-.18" rx=".12" ry=".07" fill="#fff" opacity=".75" transform="rotate(-30 -.14 -.18)"/>';
+const SUIT_C = {
+  C: `<path d="M0 .46C-1-.1-.55-.8 0-.3C.55-.8 1-.1 0 .46Z" fill="url(#gRedC)" stroke="#8a0d1f" stroke-width=".04"/>${shine}`,
+  Q: `<path d="M0-.52Q.1-.1.42 0Q.1.1 0 .52Q-.1.1-.42 0Q-.1-.1 0-.52Z" fill="url(#gGoldC)" stroke="#a85f00" stroke-width=".04"/><path d="M0-.3L.15 0L0 .3L-.15 0Z" fill="#fff" opacity=".35"/>`,
+  F: `<circle cx="0" cy="-.25" r=".22" fill="url(#gGreenC)" stroke="#145c26" stroke-width=".035"/><circle cx="-.25" cy=".07" r=".22" fill="url(#gGreenC)" stroke="#145c26" stroke-width=".035"/><circle cx=".25" cy=".07" r=".22" fill="url(#gGreenC)" stroke="#145c26" stroke-width=".035"/><path d="M-.07.05L-.15.52H.15L.07.05Z" fill="#145c26"/><ellipse cx="-.06" cy="-.32" rx=".07" ry=".04" fill="#fff" opacity=".7"/>`,
+  P: `<path d="M0-.54C-1 .04-.5.62-.06.22L-.16.54H.16L.06.22C.5.62 1 .04 0-.54Z" fill="url(#gPurpC)" stroke="#2a1873" stroke-width=".04"/><ellipse cx="-.16" cy="-.05" rx=".1" ry=".06" fill="#fff" opacity=".65" transform="rotate(-40 -.16 -.05)"/>`
+};
+const eyes = (y, r = 4.2) => `<ellipse cx="29" cy="${y}" rx="${r}" ry="${r * 1.2}" fill="#fff" stroke="#3b2414" stroke-width=".8"/><ellipse cx="43" cy="${y}" rx="${r}" ry="${r * 1.2}" fill="#fff" stroke="#3b2414" stroke-width=".8"/><circle cx="30" cy="${y + .8}" r="${r * .55}" fill="#3b2414"/><circle cx="44" cy="${y + .8}" r="${r * .55}" fill="#3b2414"/><circle cx="31" cy="${y - .6}" r="1" fill="#fff"/><circle cx="45" cy="${y - .6}" r="1" fill="#fff"/>`;
+const cheeks = y => `<ellipse cx="23" cy="${y}" rx="3.2" ry="2" fill="#ff8a8a" opacity=".6"/><ellipse cx="49" cy="${y}" rx="3.2" ry="2" fill="#ff8a8a" opacity=".6"/>`;
+const OL = 'stroke="#3b2414" stroke-width="1.2" stroke-linejoin="round"';
+const FIG_C = {
+  R: `<ellipse cx="36" cy="104" rx="22" ry="4" fill="#000" opacity=".12"/>
+    <path d="M10 102C8 78 16 62 36 62C56 62 64 78 62 102Z" fill="url(#gRedC)" ${OL}/>
+    <ellipse cx="36" cy="86" rx="15" ry="16" fill="url(#gGoldC)" ${OL}/><path d="M36 72V100" stroke="#a85f00" stroke-width="1.2"/>
+    <ellipse cx="27" cy="103" rx="6" ry="3.5" fill="#5b3a1e"/><ellipse cx="45" cy="103" rx="6" ry="3.5" fill="#5b3a1e"/>
+    <circle cx="36" cy="38" r="22" fill="url(#gSkin)" ${OL}/>${eyes(37)}${cheeks(45)}
+    <path d="M24 49C28 58 44 58 48 49C44 52 28 52 24 49Z" fill="#fff" ${OL}/>
+    <path d="M22 48C24 60 48 60 50 48C46 56 26 56 22 48Z" fill="#9a5a2a"/>
+    <path d="M18 20L22 6L29 15L36 3L43 15L50 6L54 20Q36 25 18 20Z" fill="url(#gGoldC)" ${OL}/><circle cx="36" cy="12" r="2.4" fill="url(#gRedC)"/>`,
+  D: `<ellipse cx="36" cy="104" rx="22" ry="4" fill="#000" opacity=".12"/>
+    <path d="M12 104C14 80 22 64 36 64C50 64 58 80 60 104Z" fill="url(#gPurpC)" ${OL}/>
+    <path d="M18 92Q36 98 54 92" stroke="#ffe680" stroke-width="2" fill="none"/>
+    <path d="M14 46C10 26 22 12 36 12C50 12 62 26 58 46L62 62C56 60 52 54 52 48Z" fill="#ff8a3a" ${OL}/>
+    <circle cx="36" cy="38" r="19" fill="url(#gSkin)" ${OL}/>
+    <path d="M17 34C20 20 30 16 36 16C46 16 54 22 55 34C48 28 40 26 30 30C26 32 22 34 17 34Z" fill="#ff8a3a" ${OL}/>
+    ${eyes(39, 3.8)}${cheeks(46)}<path d="M31 49Q36 53 41 49" stroke="#c8102e" stroke-width="1.6" fill="none" stroke-linecap="round"/>
+    <path d="M27 17L31 10L36 15L41 10L45 17Z" fill="url(#gGoldC)" ${OL}/><circle cx="36" cy="13" r="1.8" fill="url(#gBlueC)"/>`,
+  F: `<ellipse cx="36" cy="105" rx="20" ry="4" fill="#000" opacity=".12"/>
+    <path d="M26 88V102M46 88V102" stroke="#1f5fc8" stroke-width="7" stroke-linecap="round"/>
+    <ellipse cx="25" cy="104" rx="7" ry="3.6" fill="#fff" ${OL}/><ellipse cx="47" cy="104" rx="7" ry="3.6" fill="#fff" ${OL}/>
+    <path d="M14 92C12 74 20 62 36 62C52 62 60 74 58 92Z" fill="url(#gGreenC)" ${OL}/><path d="M30 64Q36 72 42 64" stroke="#145c26" stroke-width="1.4" fill="none"/>
+    <circle cx="36" cy="40" r="20" fill="url(#gSkin)" ${OL}/>${eyes(40)}${cheeks(47)}
+    <circle cx="24" cy="44" r=".8" fill="#9a5a2a"/><circle cx="21" cy="46" r=".8" fill="#9a5a2a"/><circle cx="48" cy="44" r=".8" fill="#9a5a2a"/><circle cx="51" cy="46" r=".8" fill="#9a5a2a"/>
+    <path d="M29 50Q36 57 43 50" stroke="#3b2414" stroke-width="1.6" fill="#fff" stroke-linecap="round"/>
+    <path d="M15 33C16 18 56 18 57 33Z" fill="url(#gBlueC)" ${OL}/><path d="M15 33C6 34 4 30 8 28L18 29Z" fill="url(#gBlueC)" ${OL}/><circle cx="36" cy="22" r="2" fill="#ffe680"/>`
+};
+// ---- mazzo Robot: robot giganti originali, metallo, visiere e corna a V ----
+const SUIT_R = {
+  C: `<path d="M0 .46C-1-.1-.55-.8 0-.3C.55-.8 1-.1 0 .46Z" fill="url(#gRedM)" stroke="#2a0a10" stroke-width=".05"/><path d="M0 .2C-.5-.1-.3-.45 0-.15C.3-.45.5-.1 0 .2Z" fill="none" stroke="#ffd0d0" stroke-width=".04"/>`,
+  Q: `<path d="M0-.54L.4 0L0 .54L-.4 0Z" fill="url(#gGoldM)" stroke="#3a2600" stroke-width=".05"/><path d="M0-.3L.22 0L0 .3L-.22 0Z" fill="none" stroke="#fff3b0" stroke-width=".04"/>`,
+  F: `<path d="M-.06.02L-.16.52H.16L.06.02Z" fill="#2c3a4d"/>${[[0, -.26], [-.26, .06], [.26, .06]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r=".21" fill="url(#gMetal)" stroke="#141b26" stroke-width=".045"/><circle cx="${x}" cy="${y}" r=".08" fill="#30e0ff"/>`).join('')}`,
+  P: `<path d="M0-.54L.38-.08L.18.18L.1.18L.16.52H-.16L-.1.18L-.18.18L-.38-.08Z" fill="url(#gBlueM)" stroke="#0a1640" stroke-width=".05"/><path d="M0-.3L.18-.08H-.18Z" fill="#9fd8ff"/>`
+};
+const ML = 'stroke="#141b26" stroke-width="1.3" stroke-linejoin="round"';
+const FIG_R = {
+  R: `<path d="M6 60H66L70 82L60 92H12L2 82Z" fill="url(#gBlueM)" ${ML}/>
+    <path d="M20 62H52L48 96H24Z" fill="url(#gRedM)" ${ML}/><path d="M24 66L36 84L48 66" fill="none" stroke="url(#gGoldM)" stroke-width="5"/>
+    <path d="M26 96H46V106H26Z" fill="url(#gMetal)" ${ML}/><path d="M18 106H54V110H18Z" fill="#141b26"/>
+    <rect x="0" y="62" width="10" height="26" rx="3" fill="url(#gMetal)" ${ML}/><rect x="62" y="62" width="10" height="26" rx="3" fill="url(#gMetal)" ${ML}/>
+    <path d="M22 26H50L54 46L46 58H26L18 46Z" fill="url(#gMetal)" ${ML}/>
+    <path d="M24 36H48L46 44H26Z" fill="#141b26"/><path d="M27 38H34L33 42H28ZM38 38H45L44 42H39Z" fill="#ffe066"/>
+    <path d="M29 50H43M29 53H43" stroke="#141b26" stroke-width="1.4"/>
+    <path d="M36 28L14 6L20 4L36 20L52 4L58 6Z" fill="url(#gGoldM)" ${ML}/><rect x="31" y="20" width="10" height="9" rx="2" fill="url(#gRedM)" ${ML}/>`,
+  D: `<path d="M18 62H54L58 78L50 100H22L14 78Z" fill="url(#gMetal)" ${ML}/>
+    <path d="M26 64H46L42 82H30Z" fill="#ff6fae" ${ML}/><circle cx="36" cy="72" r="4" fill="#30e0ff" stroke="#141b26"/>
+    <path d="M24 100L22 110H32L33 100ZM48 100L50 110H40L39 100Z" fill="#ff6fae" ${ML}/>
+    <ellipse cx="36" cy="40" rx="17" ry="19" fill="#fff" ${ML}/><path d="M22 34Q36 26 50 34L48 44Q36 48 24 44Z" fill="#141b26"/>
+    <path d="M26 37Q30 34 34 37M38 37Q42 34 46 37" stroke="#30e0ff" stroke-width="2.4" fill="none" stroke-linecap="round"/>
+    <path d="M19 36L8 20L12 18L22 32ZM53 36L64 20L60 18L50 32Z" fill="#ff6fae" ${ML}/><circle cx="9" cy="19" r="2.4" fill="#30e0ff"/><circle cx="63" cy="19" r="2.4" fill="#30e0ff"/>
+    <path d="M32 52H40" stroke="#ff6fae" stroke-width="2" stroke-linecap="round"/>`,
+  F: `<rect x="14" y="62" width="44" height="32" rx="4" fill="#7c8f3a" ${ML}/><path d="M20 70H52M20 78H52" stroke="#4d5a20" stroke-width="2"/>
+    <rect x="22" y="94" width="10" height="12" fill="url(#gMetal)" ${ML}/><rect x="40" y="94" width="10" height="12" fill="url(#gMetal)" ${ML}/><path d="M18 106H36V110H18ZM36 106H54V110H36Z" fill="#141b26"/>
+    <rect x="4" y="64" width="10" height="22" rx="3" fill="url(#gMetal)" ${ML}/><rect x="58" y="64" width="10" height="22" rx="3" fill="url(#gMetal)" ${ML}/>
+    <rect x="18" y="26" width="36" height="32" rx="6" fill="#9aad48" ${ML}/>
+    <circle cx="36" cy="41" r="9" fill="#141b26"/><circle cx="36" cy="41" r="5.5" fill="#ff3b3b"/><circle cx="34" cy="39" r="1.6" fill="#fff"/>
+    <path d="M24 54H48" stroke="#4d5a20" stroke-width="2"/><path d="M48 26L54 6" stroke="#141b26" stroke-width="2"/><circle cx="54" cy="5" r="3" fill="#ff3b3b" stroke="#141b26"/>`
+};
+
 const DECKS = {
   genovesi: { name: 'Genovesi', ita: false, idx: ['A', '2', '3', '4', '5', '6', '7', 'F', 'D', 'R'], back: ['#8e1b24', '#a8262f'],
     fig: ['Fante', 'Donna', 'Re'], bust: ['F', 'D', 'R'] },
@@ -75,8 +159,10 @@ const DECKS = {
     fig: ['Fante', 'Donna', 'Re'], bust: ['F', 'D', 'R'], alt: true },
   napoletane: { name: 'Napoletane', ita: true, idx: ['1', '2', '3', '4', '5', '6', '7', 'F', 'C', 'R'], back: ['#1f4fa3', '#e9eef7'],
     fig: ['Fante', 'Cavallo', 'Re'], bust: ['F', 'C', 'R'] },
-  piacentine: { name: 'Piacentine', ita: true, idx: ['A', '2', '3', '4', '5', '6', '7', 'F', 'C', 'R'], back: ['#2f6b3a', '#3f8a4c'],
-    fig: ['Fante', 'Cavallo', 'Re'], bust: ['F', 'C', 'R'], frame: true }
+  cartoon: { name: 'Cartoon', ita: false, style: 'c', idx: ['A', '2', '3', '4', '5', '6', '7', 'F', 'D', 'R'], back: ['#ff9a3c', '#ffc04d'],
+    fig: ['Fante', 'Donna', 'Re'], bust: ['F', 'D', 'R'], font: 'Fredoka,Rubik,system-ui,sans-serif' },
+  robot: { name: 'Robot', ita: false, style: 'r', idx: ['A', '2', '3', '4', '5', '6', '7', 'F', 'D', 'R'], back: ['#0f1c3d', '#1c3470'],
+    fig: ['Fante', 'Donna', 'Re'], bust: ['F', 'D', 'R'], font: 'Orbitron,Rubik,system-ui,sans-serif' }
 };
 const SNAME = { fr: { C: 'cuori', Q: 'quadri', F: 'fiori', P: 'picche' }, it: { C: 'coppe', Q: 'denari', F: 'bastoni', P: 'spade' } };
 const SSYM = { C: '♥\uFE0E', Q: '♦\uFE0E', F: '♣\uFE0E', P: '♠\uFE0E' };
@@ -101,22 +187,33 @@ defs.innerHTML = '<defs>' +
   Object.entries(BUST).map(([k, p]) => `<symbol id="bu${k}" viewBox="0 0 72 56">${p}</symbol><symbol id="bu-${k}" viewBox="0 0 72 56" overflow="visible">${p}</symbol>`).join('') +
   ['R', 'D', 'F'].map(k => `<symbol id="ba${k}" viewBox="0 0 72 56">${altBust(k)}</symbol>`).join('') +
   Object.entries(FULLFIG).map(([k, p]) => `<symbol id="ff${k}" viewBox="0 0 72 112" overflow="visible">${p}</symbol>`).join('') +
+  GRAD +
+  Object.entries(SUIT_C).map(([x, p]) => `<symbol id="sc${x}" viewBox="-.5 -.5 1 1" overflow="visible">${p}</symbol>`).join('') +
+  Object.entries(SUIT_R).map(([x, p]) => `<symbol id="sr${x}" viewBox="-.5 -.5 1 1" overflow="visible">${p}</symbol>`).join('') +
+  Object.entries(FIG_C).map(([k, p]) => `<symbol id="fc${k}" viewBox="0 0 72 112" overflow="visible">${p}</symbol>`).join('') +
+  Object.entries(FIG_R).map(([k, p]) => `<symbol id="fr${k}" viewBox="0 0 72 112" overflow="visible">${p}</symbol>`).join('') +
   '</defs>';
 document.body.prepend(defs);
 
 const pip = (s, x, y, size, flip) =>
-  `<use href="#${D.ita ? 'si' : 'su'}${s}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"${flip ? ` transform="rotate(180 ${x} ${y})"` : ''}/>`;
+  `<use href="#${D.style ? 's' + D.style : D.ita ? 'si' : 'su'}${s}" x="${x - size / 2}" y="${y - size / 2}" width="${size}" height="${size}"${flip ? ` transform="rotate(180 ${x} ${y})"` : ''}/>`;
 
 function svg(c, matta) {
-  const col = D.ita ? INK : (c.s === 'C' || c.s === 'Q' ? RED : INK);
+  const col = D.style === 'c' ? { C: '#c8102e', Q: '#d07a00', F: '#1f8a3a', P: '#4b2fb3' }[c.s]
+    : D.style === 'r' ? { C: '#b3122a', Q: '#a86a00', F: '#2c3a4d', P: '#16348f' }[c.s]
+    : D.ita ? INK : (c.s === 'C' || c.s === 'Q' ? RED : INK);
   const ix = D.idx[c.v - 1];
-  const idx = `<text x="10" y="19" text-anchor="middle" font-size="16" font-weight="800" font-family="Rubik,system-ui,sans-serif">${ix}</text>${pip(c.s, 10, 28, D.ita ? 12 : 10)}`;
+  const idx = `<text x="10" y="19" text-anchor="middle" font-size="16" font-weight="800" font-family="${D.font || 'Rubik,system-ui,sans-serif'}">${ix}</text>${pip(c.s, 10, 28, D.ita ? 12 : 10)}`;
   let body = '';
   if (c.v === 1) {
     body = D.ita ? `<circle cx="50" cy="70" r="30" fill="none" stroke="${GOLD}" stroke-width="1.5" opacity=".7"/>${pip(c.s, 50, 70, 50)}`
       : `<circle cx="50" cy="70" r="27" fill="none" stroke="${col}" stroke-width="1.2" opacity=".5"/><circle cx="50" cy="70" r="23" fill="none" stroke="${GOLD}" stroke-width="1.5"/>${pip(c.s, 50, 70, 36)}`;
   } else if (c.v <= 7) {
-    body = PIPS[c.v].map(([x, y]) => pip(c.s, x, y, D.ita ? 24 : 21, !D.ita && y > 72)).join('');
+    body = PIPS[c.v].map(([x, y]) => pip(c.s, x, y, D.ita ? 24 : D.style === 'c' ? 23 : 21, !D.ita && D.style !== 'c' && y > 72)).join('');
+  } else if (D.style) {
+    const k = D.bust[c.v - 8];
+    const fr = D.style === 'r' ? `<path d="M22 13H78L84 19V121L78 127H22L16 121V19Z" fill="#dfe7f1" stroke="#2c3a4d" stroke-width="1.4"/><path d="M16 96H84" stroke="#9aa8b8" stroke-width="1"/>` : '<ellipse cx="50" cy="66" rx="34" ry="44" fill="#fff" opacity=".55"/>';
+    body = `${fr}<use href="#f${D.style}${k}" x="18" y="14" width="64" height="100"/>${pip(c.s, 74, 120, 16)}`;
   } else if (D.ita) {
     const k = D.bust[c.v - 8];
     const fr = D.frame ? `<rect x="17" y="13" width="66" height="114" rx="3" fill="#fbf1d6" stroke="${INK}" stroke-width="1.4"/><rect x="20" y="16" width="60" height="108" rx="2" fill="none" stroke="${RED}" stroke-width=".8"/>` : '';
@@ -130,9 +227,12 @@ function svg(c, matta) {
       ${pip(c.s, 26, 23, 11)}${pip(c.s, 74, 117, 11, true)}`;
   }
   const star = matta ? `<path d="M88 6l1.8 3.9 4.2.5-3.1 2.9.8 4.2-3.7-2.1-3.7 2.1.8-4.2-3.1-2.9 4.2-.5z" fill="${GOLD}" stroke="#8a6410" stroke-width=".6"/>` : '';
-  const br = D.ita ? '' : `<g transform="rotate(180 50 70)">${idx}</g>`;
+  const br = D.ita || D.style === 'c' ? '' : `<g transform="rotate(180 50 70)">${idx}</g>`;
+  const face = D.style === 'c' ? '<rect x=".8" y=".8" width="98.4" height="138.4" rx="12" fill="url(#gCream)" stroke="#e9c98f" stroke-width="1.6"/>'
+    : D.style === 'r' ? '<rect x=".5" y=".5" width="99" height="139" rx="7" fill="url(#gPanel)" stroke="#5b6b7d"/><path d="M6 46H14M86 46H94M6 94H14M86 94H94" stroke="#9aa8b8" stroke-width="1"/>' + [[6, 6], [94, 6], [6, 134], [94, 134]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#8796aa"/>`).join('')
+    : '<rect x=".5" y=".5" width="99" height="139" rx="9" fill="#fffdf6" stroke="#cfc6b0"/>';
   return `<svg viewBox="0 0 100 140" fill="${col}" aria-hidden="true">
-    <rect x=".5" y=".5" width="99" height="139" rx="9" fill="#fffdf6" stroke="#cfc6b0"/>
+    ${face}
     ${idx}${br}${body}${star}</svg>`;
 }
 const back = () => `<svg viewBox="0 0 100 140" aria-hidden="true"><rect x=".5" y=".5" width="99" height="139" rx="9" fill="#fffdf6" stroke="#cfc6b0"/><rect x="7" y="7" width="86" height="126" rx="5" style="fill:var(--b1)"/><rect x="7" y="7" width="86" height="126" rx="5" fill="url(#backPat)"/><path d="M50 50L64 70L50 90L36 70Z" fill="#f2c14e" opacity=".9"/></svg>`;
