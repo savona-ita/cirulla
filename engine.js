@@ -157,6 +157,7 @@
       h.piles[t].push(card, ...mv.taken);
       h.lastTaker = seat;
       mv.kind = o.kind;
+      h.lastTake = mv;
       if (!h.table.length && !last) { h.scope[t]++; mv.scopa = true; }
     } else {
       h.table.push(card);

@@ -33,8 +33,18 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 #mid.two{grid-template-columns:minmax(0,1fr)}
 .side .minis{flex-direction:column;min-height:0}
 .side{width:72px}
-#table{min-height:100%;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:8px;padding:10px;border-radius:22px;background:rgba(0,0,0,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.07)}
+#table{--tw:80px;height:100%;min-height:0;overflow:hidden;display:flex;flex-wrap:wrap;align-content:center;justify-content:center;gap:8px;padding:10px;border-radius:22px;background:rgba(0,0,0,.14);box-shadow:inset 0 0 0 2px rgba(255,255,255,.07)}
 #table .empty{color:var(--dim);font-size:14px}
+#strip{display:grid;grid-template-columns:56px minmax(0,1fr) 72px;align-items:center;gap:6px;min-height:58px}
+#deck{position:relative;height:52px;display:flex;align-items:center;gap:6px}
+#deck .stack{width:34px;height:48px;border-radius:4px;background:repeating-linear-gradient(45deg,#8e1b24 0 4px,#a8262f 4px 8px);box-shadow:inset 0 0 0 2px #fffdf6,2px 2px 0 #fffdf6,3px 3px 0 rgba(0,0,0,.3),4px 4px 0 #fffdf6,5px 5px 0 rgba(0,0,0,.3)}
+#deck.empty .stack{background:none;box-shadow:inset 0 0 0 2px rgba(255,255,255,.25)}
+#deckN{position:absolute;left:4px;top:13px;width:26px;text-align:center;font-weight:800;font-size:14px;color:#fff;background:rgba(0,0,0,.55);border-radius:8px;padding:1px 0}
+.small{border:0;border-radius:12px;min-height:44px;background:rgba(0,0,0,.28);font-size:13px;font-weight:700;line-height:1.15;padding:4px 6px}
+.small:disabled{opacity:.35}
+.last{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin:12px 0;--tw:76px}
+.last .card{box-shadow:0 2px 6px rgba(0,0,0,.25)}
+.last .card.played{box-shadow:0 0 0 3px #0d4b31,0 2px 6px rgba(0,0,0,.25)}
 #info{min-height:40px;text-align:center;font-size:15px;color:var(--ink);display:flex;align-items:center;justify-content:center;padding:0 6px}
 #info b{color:var(--gold)}
 #mine{display:flex;flex-direction:column;align-items:center;gap:6px;padding:6px 4px;border-radius:16px}
@@ -47,7 +57,7 @@ button:focus-visible{outline:3px solid var(--gold);outline-offset:2px}
 .chip:active{transform:translateY(2px);box-shadow:none}
 .hint{color:var(--dim);font-size:14px;align-self:center}
 /* carte */
-:root{--hw:min(24vw,108px);--tw:min(17vw,74px);--mw:28px}
+:root{--hw:min(24vw,108px);--mw:28px}
 .card{--w:var(--tw);width:var(--w);aspect-ratio:5/7;border-radius:calc(var(--w)*.09);background:#fffdf6;color:var(--cardink);position:relative;box-shadow:0 2px 0 rgba(0,0,0,.25),0 6px 14px rgba(0,0,0,.25);flex:none;transition:transform .18s,box-shadow .18s,opacity .3s,filter .2s;border:0;padding:0;display:block}
 .card svg{display:block;width:100%;height:100%}
 .card.r{color:var(--red)}
@@ -93,7 +103,7 @@ tr.tot td{font-weight:800;font-size:17px;border-bottom:0}
 .toast{position:fixed;left:50%;top:calc(env(safe-area-inset-top) + 64px);transform:translateX(-50%);background:var(--gold);color:#2b1d05;font-weight:700;padding:10px 18px;border-radius:14px;box-shadow:0 8px 20px rgba(0,0,0,.35);z-index:20;max-width:92vw;text-align:center;animation:tin .25s}
 @keyframes tin{from{opacity:0;transform:translate(-50%,-10px)}}
 .rules p{font-size:15px}
-@media (max-height:640px){:root{--hw:min(21vw,88px);--tw:min(14vw,60px);--mw:22px}#bar h1{display:none}}
+@media (max-height:640px){:root{--hw:min(21vw,88px);--mw:22px}#bar h1{display:none}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
 </style>
 </head>
@@ -110,7 +120,11 @@ tr.tot td{font-weight:800;font-size:17px;border-bottom:0}
     <section id="table" aria-label="Tavola"></section>
     <section id="right" class="seat side"></section>
   </div>
-  <div id="info"></div>
+  <div id="strip">
+    <div id="deck" aria-label="Mazzo"><div class="stack"></div><span id="deckN"></span></div>
+    <div id="info"></div>
+    <button id="lastBtn" class="small" aria-label="Rivedi l’ultima presa">Ultima<br>presa</button>
+  </div>
   <section id="mine"><div id="hand"></div><div id="mineSt"></div></section>
   <div id="actions"></div>
 </div>
