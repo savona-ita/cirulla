@@ -92,7 +92,10 @@ function render() {
   $('lastBtn').disabled = !h.lastTake;
   // mia mano
   const mine = h.hands[0].filter(c => !(ui.anim && ui.anim.seat === 0 && ui.anim.card.id === c.id));
-  $('hand').innerHTML = mine.map(c => cardHTML(c, 'hand' + (ui.sel === c.id ? ' sel' : ''), 'button', `data-id="${c.id}" ${myTurn ? '' : 'disabled'}`)).join('');
+  $('hand').innerHTML = mine.map(c => cardHTML(c, 'hand' + (ui.sel === c.id ? ' sel' : '') + (h.revealed[c.id] ? ' open' : ''), 'button', `data-id="${c.id}" ${myTurn ? '' : 'disabled'}`)).join('');
+  const open = mine.some(c => h.revealed[c.id]);
+  $('mine').classList.toggle('open', open);
+  $('openTag').hidden = !open;
   $('mine').classList.toggle('turn', turn === 0);
   const t0 = 0;
   const mySt = [`${h.piles[t0].length} carte prese`, `${h.scope[t0]} scope`];
@@ -448,6 +451,13 @@ $('actions').addEventListener('click', e => {
     const r = E.knock(st, 0);
     if (r === null) return;
     knockFx(0);
+    if (r) {
+      st.events = []; save(); render();
+      if (!RM) $('hand').querySelectorAll('.card').forEach((e, i) => e.animate([
+        { transform: 'perspective(600px) rotateY(0)' }, { transform: 'perspective(600px) rotateY(90deg)', offset: .45 },
+        { transform: 'perspective(600px) rotateY(-90deg)', offset: .46 }, { transform: 'perspective(600px) rotateY(0)' }],
+        { duration: 520, delay: 1300 + i * 110, easing: 'ease-in-out' }));
+    }
     if (r) toast(`Bussi: ${r.kind === 'decino' ? 'decino' : 'bàrsega'}, +${r.pts} punti`);
     else toast('Con queste carte non c’è niente da bussare');
     st.events = []; save(); render();
