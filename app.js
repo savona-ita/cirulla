@@ -3,7 +3,7 @@ const E = window.Cirulla;
 const $ = id => document.getElementById(id);
 const KEY = 'cirulla-v1';
 let st = null;                 // stato della partita (JSON puro)
-let prefs = { mode: 1, matta: 'C', target: 51 };
+let prefs = { mode: 1, matta: 'C', target: 51, deck: 'genovesi' };
 const ui = { sel: null, pick: [], anim: null, timer: null, pre: null, preOn: false, moving: false };
 
 const SEATS2 = ['Tu', 'Computer'];
@@ -11,14 +11,14 @@ const SEATS4 = ['Tu', 'Est', 'Compagno', 'Ovest'];
 const seatName = s => (st.n === 4 ? SEATS4 : SEATS2)[s];
 const teamNames = () => st.n === 4 ? ['Noi', 'Loro'] : ['Tu', 'Computer'];
 const red = c => c.s === 'C' || c.s === 'Q';
-const lab = c => E.label(c);
+const lab = c => CardArt.label(c);
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
 const FULL = ['Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Fante', 'Donna', 'Re'];
 function cardHTML(c, cls = '', tag = 'div', attrs = '') {
-  const name = `${FULL[c.v - 1]} di ${E.SUIT_NAME[c.s]}`;
+  const name = CardArt.cardName(c);
   if (cls.includes('mini')) {
-    const r = E.RANKS[c.v - 1], s = E.SYM[c.s];
+    const r = CardArt.idx()[c.v - 1], s = CardArt.deck().ita ? `<svg class="ms" viewBox="-.5 -.5 1 1"><use href="#si${c.s}"/></svg>` : E.SYM[c.s];
     return `<div class="card mini ${red(c) ? 'r' : ''}" aria-label="${name}"><div class="tl">${r}<i>${s}</i></div></div>`;
   }
   return `<${tag} class="card ${cls}" ${attrs} aria-label="${name}">${CardArt.svg(c, st && E.isMatta(st, c))}</${tag}>`;
@@ -393,7 +393,7 @@ function showHandEnd() {
   if (st.phase === 'gameOver') {
     const won = st.winner === 0;
     title = won ? (st.n === 4 ? 'Avete vinto!' : 'Hai vinto!') : (st.n === 4 ? 'Hanno vinto loro' : 'Ha vinto il computer');
-    if (st.capotto) sub += `<p><b>Capotto:</b> ${tn[st.winner]} ha preso tutti i quadri.</p>`;
+    if (st.capotto) sub += `<p><b>Capotto:</b> ${tn[st.winner]} ha preso tutti i ${CardArt.suitName('Q')}.</p>`;
     btn = '<button class="big" data-act="again">Nuova partita</button><button class="big sec" data-act="home">Cambia modalità</button>';
   }
   openPanel(`<h2>${title}</h2>${sub}
@@ -403,6 +403,13 @@ function showHandEnd() {
     <p class="muted">Si vince a ${st.target} punti.</p>${btn}`);
 }
 
+function deckPreview(k) {
+  const cur = CardArt.deck(), curK = Object.keys(CardArt.DECKS).find(x => CardArt.DECKS[x] === cur);
+  CardArt.setDeck(k);
+  const html = `<span class="deckpv">${[{ s: 'Q', v: 1 }, { s: 'P', v: 7 }, { s: 'C', v: 10 }].map(c => `<span class="card">${CardArt.svg(c, false)}</span>`).join('')}</span>`;
+  CardArt.setDeck(curK);
+  return html;
+}
 function homeHTML() {
   const saved = st && st.phase !== 'gameOver';
   const m = prefs.matta;
@@ -414,16 +421,17 @@ function homeHTML() {
       <button class="mode" data-mode="1"><span class="ic">♠&#xFE0E;</span><div><b>Tu contro il computer</b><span>Uno contro uno</span></div></button>
       <button class="mode" data-mode="2"><span class="ic">♥&#xFE0E;♣&#xFE0E;</span><div><b>In coppia con il computer</b><span>Tu e il tuo compagno contro due avversari</span></div></button>
     </div>
-    <h3>Matta</h3><div class="row">${mOpt('C', '7♥\uFE0E')}${mOpt('Q', '7♦\uFE0E')}${mOpt('F', '7♣\uFE0E')}${mOpt('P', '7♠\uFE0E')}${mOpt('', 'Nessuna')}</div>
+    <h3>Mazzo</h3><div class="row decks">${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt dk ${prefs.deck === k ? 'on' : ''}" data-deck="${k}">${d.name}${deckPreview(k)}</button>`).join('')}</div>
+    <h3>Matta</h3><div class="row">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'Nessuna')}</div>
     <h3>Punti per vincere</h3><div class="row">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>
     <button class="big sec" data-act="rules">Regole in breve</button>`;
 }
 
-const RULES = `<h2>Regole</h2><div class="rules">
-<p>Si gioca con 40 carte: dall’asso (1) al 7 valgono il loro numero, fante 8, donna 9, re 10. I quadri sono i denari. Ognuno riceve 3 carte alla volta e alla prima distribuzione vanno 4 carte scoperte in tavola: se sommano 15 il mazziere fa scopa, se sommano 30 ne fa due. Con due o più assi in tavola si ridistribuisce.</p>
+const RULES = () => `<h2>Regole</h2><div class="rules">
+<p>Si gioca con 40 carte: dall’asso (1) al 7 valgono il loro numero, ${CardArt.figNames().map((f, i) => f.toLowerCase() + ' ' + (8 + i)).join(', ')}. ${CardArt.deck().ita ? '' : 'I quadri sono i denari.'} Ognuno riceve 3 carte alla volta e alla prima distribuzione vanno 4 carte scoperte in tavola: se sommano 15 il mazziere fa scopa, se sommano 30 ne fa due. Con due o più assi in tavola si ridistribuisce.</p>
 <p>Prendere è obbligatorio. Si prende una carta di pari valore (o, se non c’è, più carte che ne fanno la somma), oppure si fanno 15 sommando la carta giocata a una o più carte in tavola. L’asso, se in tavola non ci sono altri assi, prende tutto. Vuotare la tavola è scopa, tranne con l’ultima carta della smazzata; le carte rimaste vanno a chi ha preso per ultimo.</p>
 <p>Le buone si dichiarano bussando: quando tocca a te, prima di giocare la prima delle tre carte, tocca il pulsante Bussa. Se non bussi, la buona è persa. Le carte di chi bussa restano scoperte. Il computer bussa da solo. Bàrsega (somma minore di 10) vale 3 punti, decino (tre carte uguali) 10. La Matta vale qualsiasi carta, ma solo per le buone e per il 15/30 iniziale.</p>
-<p>A fine smazzata: un punto per ogni scopa, per le carte (almeno 21), i denari (almeno 6), il settebello (7♦) e la primiera. La grande (J, Q, K di quadri) vale 5; la piccola (A, 2, 3 di quadri) vale 3 più uno per ogni carta che segue in scala fino al 7. Chi prende tutti i quadri fa capotto e vince subito. Si vince al punteggio scelto.</p>
+<p>A fine smazzata: un punto per ogni scopa, per le carte (almeno 21), i denari (almeno 6), il settebello (${lab({ s: 'Q', v: 7 })}) e la primiera. La grande (${CardArt.figNames().join(', ').toLowerCase()} di ${CardArt.suitName('Q')}) vale 5; la piccola (asso, 2 e 3 di ${CardArt.suitName('Q')}) vale 3 più uno per ogni carta che segue in scala fino al 7. Chi prende tutti i ${CardArt.suitName('Q')} fa capotto e vince subito. Si vince al punteggio scelto.</p>
 </div><button class="big" data-act="back">Indietro</button>`;
 
 function showHome() { openPanel(homeHTML()); }
@@ -499,9 +507,10 @@ $('panel').addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.mode) return newGame(+b.dataset.mode);
   if (b.dataset.matta !== undefined) { prefs.matta = b.dataset.matta; save(); return showHome(); }
+  if (b.dataset.deck) { prefs.deck = b.dataset.deck; CardArt.setDeck(prefs.deck); save(); render(); return showHome(); }
   if (b.dataset.target) { prefs.target = +b.dataset.target; save(); return showHome(); }
   const a = b.dataset.act;
-  if (a === 'rules') openPanel(RULES);
+  if (a === 'rules') openPanel(RULES());
   else if (a === 'back') showHome();
   else if (a === 'close') closePanel();
   else if (a === 'resume') { closePanel(); step(); }
@@ -512,7 +521,8 @@ $('panel').addEventListener('click', e => {
 
 // ---------- avvio ----------
 const saved = load();
-if (saved) { if (saved.prefs) prefs = Object.assign(prefs, saved.prefs); if (saved.st && saved.st.ver === 1) st = saved.st; }
+if (saved) { if (saved.prefs) prefs = Object.assign(prefs, saved.prefs);
+  CardArt.setDeck(prefs.deck); if (saved.st && saved.st.ver === 1) st = saved.st; }
 if (st) {
   render();
   if (st.phase === 'play') { setInfo('Partita ripresa'); step(); }
