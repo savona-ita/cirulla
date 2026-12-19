@@ -4,7 +4,7 @@ const $ = id => document.getElementById(id);
 const KEY = 'cirulla-v1';
 let st = null;                 // stato della partita (JSON puro)
 let prefs = { mode: 1, matta: 'C', target: 51 };
-const ui = { sel: null, pick: [], anim: null, timer: null };
+const ui = { sel: null, pick: [], anim: null, timer: null, pre: null, preOn: false, moving: false };
 
 const SEATS2 = ['Tu', 'Computer'];
 const SEATS4 = ['Tu', 'Est', 'Compagno', 'Ovest'];
@@ -64,13 +64,15 @@ function render() {
     $('left').innerHTML = seatHTML(3); $('left').classList.toggle('turn', turn === 3);
   }
   // tavola
-  const myTurn = st.phase === 'play' && h.turn === 0 && !ui.anim;
+  const myTurn = st.phase === 'play' && h.turn === 0 && !ui.anim && !ui.pre;
   const selCard = myTurn && ui.sel ? h.hands[0].find(x => x.id === ui.sel) : null;
   const opts = selCard ? E.options(st, selCard) : [];
   const comp = compatible(opts);
   const can = new Set(comp.flatMap(o => o.ids));
   let tbl;
-  if (ui.anim) {
+  if (ui.pre) {
+    tbl = ui.pre.map(c => cardHTML(c, ui.preOn ? 'take' : '', 'div', `data-t="${c.id}"`)).join('');
+  } else if (ui.anim) {
     const take = new Set(ui.anim.ids);
     tbl = h.table.map(c => cardHTML(c, take.has(c.id) ? 'take' : '', 'div', `data-t="${c.id}"`)).join('') +
       cardHTML(ui.anim.card, 'inc', 'div', `data-t="${ui.anim.card.id}"`);
@@ -140,13 +142,15 @@ function showLast() {
   const m = st.hand.lastTake;
   if (!m) return;
   const who = m.seat === 0 ? 'Hai preso' : `${esc(seatName(m.seat))} ha preso`;
+  if (m.kind === 'tavola') return openPanel(`<h2>Ultima presa</h2><p>Le quattro carte in tavola all’inizio facevano ${m.sum}: ${m.seat === 0 ? 'le hai prese tu' : esc(seatName(m.seat)) + ' le ha prese'}, perché ${m.seat === 0 ? 'davi' : 'dava'} le carte, e ${m.scope === 2 ? 'sono due scope' : 'è scopa'}.</p>
+    <div class="last">${m.taken.map(c => cardHTML(c)).join('')}</div><button class="big" data-act="close">Torna al gioco</button>`);
   const how = m.kind === 'asso' ? 'con l’asso che piglia tutto' : m.kind === '15' ? 'facendo 15' : '';
   openPanel(`<h2>Ultima presa</h2><p>${who} ${how} giocando ${lab(m.card)}${m.scopa ? ', ed è scopa' : ''}.</p>
     <div class="last">${cardHTML(m.card, 'played')}${m.taken.map(c => cardHTML(c)).join('')}</div>
     <p class="muted">La carta bordata è quella giocata.</p><button class="big" data-act="close">Torna al gioco</button>`);
 }
 
-function setInfo(html) { $('info').innerHTML = html; }
+function setInfo(html) { $("info").innerHTML = `<span>${html}</span>`; }
 
 function describe(mv) {
   const me = mv.seat === 0, who = esc(seatName(mv.seat));
@@ -175,7 +179,7 @@ function drainEvents() {
   for (const e of st.events) {
     const k = e.kind === 'decino' ? 'il decino' : 'la bàrsega';
     if (e.type === 'buona') toast(`${e.seat === 0 ? 'Hai' : esc(seatName(e.seat)) + ' ha'} ${k} (+${e.pts}): ${e.cards.map(lab).join(' ')}`);
-    else if (e.type === 'tavola') toast(`In tavola fa ${e.sum}: ${e.seat === 0 ? 'fai' : esc(seatName(e.seat)) + ' fa'} ${e.scope === 2 ? 'due scope' : 'scopa'}`);
+    else if (e.type === 'tavola' && false) toast(`In tavola fa ${e.sum}: ${e.seat === 0 ? 'fai' : esc(seatName(e.seat)) + ' fa'} ${e.scope === 2 ? 'due scope' : 'scopa'}`);
     else if (e.type === 'monte') toast('Due assi in tavola: carte a monte e nuova distribuzione');
     else if (e.type === 'deal') toast('Nuove carte');
   }
@@ -215,20 +219,46 @@ function seatEl(seat) {
   if (st.n === 2) return $('top');
   return seat === 1 ? $('right') : seat === 2 ? $('top') : $('left');
 }
-function scopaFx() {
+function scopaFx(text = 'Scopa!') {
   const t = $('table');
   t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
   if (navigator.vibrate) try { navigator.vibrate([40, 40, 60]); } catch (e) {}
   if (RM) return;
   const [x, y] = center(t.getBoundingClientRect());
   const d = document.createElement('div');
-  d.className = 'scopa'; d.textContent = 'Scopa!';
+  d.className = 'scopa'; d.textContent = text;
   d.style.left = x + 'px'; d.style.top = y + 'px';
   document.body.appendChild(d);
   d.animate([{ opacity: 0, transform: 'translate(-50%,-50%) scale(.4) rotate(-8deg)' },
     { opacity: 1, transform: 'translate(-50%,-50%) scale(1.1) rotate(-3deg)', offset: .3 },
     { opacity: 1, transform: 'translate(-50%,-50%) scale(1) rotate(-3deg)', offset: .75 },
     { opacity: 0, transform: 'translate(-50%,-80%) scale(1) rotate(-3deg)' }], { duration: 1300, easing: 'ease-out' }).finished.then(() => d.remove());
+}
+
+// inizio smazzata: carte distribuite dal mazzo; se la tavola fa 15 o 30 si vede il mazziere che la prende
+async function beginHand() {
+  const ev = st.events.find(e => e.type === 'tavola'), game = st;
+  ui.moving = true;
+  try {
+    if (ev) { ui.pre = ev.cards; ui.preOn = false; }
+    render(); flip(new Map(), { deal: true }); drainEvents();
+    if (ev) {
+      setInfo(`In tavola fa <b>${ev.sum}</b>: ${ev.seat === 0 ? 'dai tu le carte e prendi' : esc(seatName(ev.seat)) + ' dà le carte e prende'} tutto`);
+      await pause(900); if (st !== game) return;
+      ui.preOn = true; render();
+      scopaFx(ev.sum + (ev.scope === 2 ? '! Due scope' : '! Scopa'));
+      await pause(1300); if (st !== game) return;
+      const dest = center(seatEl(ev.seat).getBoundingClientRect());
+      await Promise.all([...$('table').querySelectorAll('.card')].map((e, i) => {
+        const [x, y] = center(e.getBoundingClientRect());
+        return RM ? null : e.animate([{ transform: 'none', opacity: 1 },
+          { transform: `translate(${dest[0] - x}px,${dest[1] - y}px) scale(.38) rotate(${i % 2 ? 8 : -8}deg)`, opacity: .15 }],
+          { duration: 460, delay: i * 50, easing: EASE_IN, fill: 'forwards' }).finished;
+      }));
+      if (st !== game) return;
+    }
+  } finally { if (st === game) { ui.pre = null; ui.moving = false; render(); } }
+  step();
 }
 
 async function doMove(seat, cardId, optIdx) {
@@ -346,7 +376,7 @@ function newGame(mode) {
   st = E.newGame({ mode, mattaSuit: prefs.matta || null, target: prefs.target });
   ui.sel = null; ui.anim = null;
   setInfo(st.hand.turn === 0 ? 'Inizi tu' : `Inizia ${esc(seatName(st.hand.turn))}`);
-  closePanel(); save(); render(); flip(new Map(), { deal: true }); drainEvents(); step();
+  closePanel(); save(); beginHand();
 }
 
 // ---------- eventi ----------
@@ -400,7 +430,7 @@ $('panel').addEventListener('click', e => {
   else if (a === 'back') showHome();
   else if (a === 'close') closePanel();
   else if (a === 'resume') { closePanel(); step(); }
-  else if (a === 'next') { E.startHand(st); setInfo(`Smazzata ${st.handNo}: dà le carte ${esc(seatName(st.dealer))}`); closePanel(); save(); render(); flip(new Map(), { deal: true }); drainEvents(); step(); }
+  else if (a === 'next') { E.startHand(st); setInfo(`Smazzata ${st.handNo}: dà le carte ${esc(seatName(st.dealer))}`); closePanel(); save(); beginHand(); }
   else if (a === 'again') newGame(st.mode);
   else if (a === 'home') showHome();
 });

@@ -76,6 +76,7 @@
       h.scope[t] += sc;
       h.lastTaker = st.dealer;
       st.events.push({ type: 'tavola', seat: st.dealer, sum: s, scope: sc, cards: table.slice() });
+      h.lastTake = { seat: st.dealer, card: null, taken: table.slice(), kind: 'tavola', sum: s, scope: sc, scopa: true };
       h.table = [];
     }
     dealRound(st);
