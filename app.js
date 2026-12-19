@@ -45,7 +45,7 @@ function seatHTML(seat) {
   const minis = cards.map(c => h.revealed[c.id] ? cardHTML(c, 'mini') : backHTML('mini')).join('');
   const t = seat % 2;
   const stTxt = st.n === 4 ? '' : `<div class="st">${h.piles[t].length} prese · ${h.scope[t]} scope</div>`;
-  return `<div class="nm">${seatName(seat)}</div><div class="minis">${minis}</div>${stTxt}`;
+  return `<div class="nm">${seatName(seat)}${seat === st.dealer ? ' <span class="dl" title="Dà le carte">M</span>' : ''}</div><div class="minis">${minis}</div>${stTxt}`;
 }
 
 function render() {
@@ -98,7 +98,7 @@ function render() {
   $('openTag').hidden = !open;
   $('mine').classList.toggle('turn', turn === 0);
   const t0 = 0;
-  const mySt = [`${h.piles[t0].length} carte prese`, `${h.scope[t0]} scope`];
+  const mySt = [...(st.dealer === 0 ? ['dai tu le carte'] : []), `${h.piles[t0].length} carte prese`, `${h.scope[t0]} scope`];
   if (h.buone[t0]) mySt.push(`buone +${h.buone[t0]}`);
   if (four) mySt.push(`avversari: ${h.piles[1].length} carte, ${h.scope[1]} scope`);
   $('mineSt').textContent = mySt.join(' · ');
@@ -254,7 +254,7 @@ function rects() { const m = new Map(); tracked().forEach(e => m.set(keyOf(e), e
 const center = r => [r.left + r.width / 2, r.top + r.height / 2];
 function flip(old, o = {}) {
   if (RM) return;
-  const deck = $('deck').getBoundingClientRect();
+  const deck = st && st.phase === 'play' ? dealerRect() : $('deck').getBoundingClientRect();
   let k = 0;
   tracked().forEach(e => {
     const key = keyOf(e);
@@ -270,6 +270,31 @@ function flip(old, o = {}) {
         { duration: 420, delay: 70 * k++, easing: EASE_OUT, fill: 'backwards' });
     }
   });
+}
+function dealerRect() {
+  const el = seatEl(st.dealer), r = el.getBoundingClientRect();
+  const m = st.dealer === 0 ? null : el.querySelector('.nm');
+  return m ? m.getBoundingClientRect() : { left: r.left + r.width / 2 - 20, top: r.top + 10, width: 40, height: 56 };
+}
+// chi dà le carte: compare un mazzetto sul suo posto, si mescola e da lì partono le carte
+async function dealerFx() {
+  if (RM) return;
+  const r = seatEl(st.dealer).getBoundingClientRect();
+  const d = document.createElement('div');
+  d.className = 'dealer';
+  d.innerHTML = `<div class="dk"><i></i><i></i></div><span>${st.dealer === 0 ? 'Dai tu le carte' : esc(seatName(st.dealer)) + ' dà le carte'}</span>`;
+  document.body.appendChild(d);
+  const w = d.offsetWidth, hgt = d.offsetHeight;
+  let x = r.left + r.width / 2 - w / 2, y = r.top + r.height / 2 - hgt / 2;
+  x = Math.max(6, Math.min(innerWidth - w - 6, x)); y = Math.max(6, Math.min(innerHeight - hgt - 6, y));
+  d.style.left = x + 'px'; d.style.top = y + 'px';
+  d.animate([{ opacity: 0, transform: 'scale(.5)' }, { opacity: 1, transform: 'scale(1.08)', offset: .7 }, { opacity: 1, transform: 'none' }], { duration: 280, easing: EASE_OUT });
+  const [a, b] = d.querySelectorAll('.dk i');
+  const sh = (el, dx) => el.animate([{ transform: 'none' }, { transform: `translateX(${dx}px) rotate(${dx / 2}deg)` }, { transform: 'none' }], { duration: 260, iterations: 2, delay: 260, easing: 'ease-in-out' });
+  sh(a, -14); sh(b, 14);
+  await pause(820);
+  await d.animate([{ opacity: 1 }, { opacity: 0, transform: 'scale(.85)' }], { duration: 180, fill: 'forwards' }).finished;
+  d.remove();
 }
 function seatEl(seat) {
   if (seat === 0) return $('mine');
@@ -298,7 +323,10 @@ async function beginHand() {
   ui.moving = true;
   try {
     if (ev) { ui.pre = ev.cards; ui.preOn = false; }
-    render(); flip(new Map(), { deal: true }); drainEvents();
+    $('app').classList.add('dealing'); render();
+    await dealerFx(); if (st !== game) return;
+    $('app').classList.remove('dealing');
+    flip(new Map(), { deal: true }); drainEvents();
     if (ev) {
       setInfo(`In tavola fa <b>${ev.sum}</b>: ${ev.seat === 0 ? 'dai tu le carte e prendi' : esc(seatName(ev.seat)) + ' dà le carte e prende'} tutto`);
       await pause(900); if (st !== game) return;
@@ -314,7 +342,7 @@ async function beginHand() {
       }));
       if (st !== game) return;
     }
-  } finally { if (st === game) { ui.pre = null; ui.moving = false; render(); } }
+  } finally { $('app').classList.remove('dealing'); if (st === game) { ui.pre = null; ui.moving = false; render(); } }
   step();
 }
 
