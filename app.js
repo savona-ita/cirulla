@@ -200,8 +200,8 @@ const FIST = `<svg viewBox="0 0 120 100" aria-hidden="true">
   <rect x="44" y="18" width="50" height="16" rx="8" ${SK} transform="rotate(-6 69 26)"/>
   <path d="M100 30v2M100 43v2M100 56v2M100 69v2" stroke="#c98f6a" stroke-width="3" stroke-linecap="round"/>
 </svg>`;
-function knockFx(seat) {
-  const box = seat === 0 ? $('table') : seatEl(seat);
+function knockFx(seat, el) {
+  const box = el || (seat === 0 ? $('table') : seatEl(seat));
   const r = box.getBoundingClientRect();
   const d = document.createElement('div');
   d.className = 'knock';
@@ -456,6 +456,7 @@ function homeHTML() {
   const mOpt = (v, l) => `<button class="opt ${m === v ? 'on' : ''}" data-matta="${v}">${l}</button>`;
   const tOpt = v => `<button class="opt ${prefs.target === v ? 'on' : ''}" data-target="${v}">${v}</button>`;
   return `<h2>Cirulla</h2><p class="muted">La scopa genovese, con il 15 e l’asso che piglia tutto.</p>
+    ${!prefs.tutDone ? '<button class="big gold" data-act="tutorial">Impara a giocare</button>' : ''}
     ${saved ? '<button class="big" data-act="resume">Riprendi la partita</button>' : ''}
     <div class="modes">
       <button class="mode" data-mode="1"><span class="ic">♠&#xFE0E;</span><div><b>Tu contro il computer</b><span>Uno contro uno</span></div></button>
@@ -464,6 +465,7 @@ function homeHTML() {
     <h3>Mazzo</h3><div class="row decks">${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt dk ${prefs.deck === k ? 'on' : ''}" data-deck="${k}">${d.name}${deckPreview(k)}</button>`).join('')}</div>
     <h3>Matta</h3><div class="row">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'Nessuna')}</div>
     <h3>Punti per vincere</h3><div class="row">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>
+    ${prefs.tutDone ? '<button class="big sec" data-act="tutorial">Tutorial: impara a giocare</button>' : ''}
     <button class="big sec" data-act="rules">Regole in breve</button>`;
 }
 
@@ -475,6 +477,11 @@ const RULES = () => `<h2>Regole</h2><div class="rules">
 </div><button class="big" data-act="back">Indietro</button>`;
 
 function showHome() { openPanel(homeHTML()); }
+function startTutorial() {
+  openPanel('', 'tutorial');
+  Tutorial.start({ box: $('panel'), matta: prefs.matta || null, fist: FIST, knockAt: el => knockFx(0, el),
+    onExit: done => { if (done) { prefs.tutDone = true; save(); } showHome(); } });
+}
 
 function newGame(mode) {
   prefs.mode = mode;
@@ -563,6 +570,7 @@ $('panel').addEventListener('click', e => {
   if (b.dataset.target) { prefs.target = +b.dataset.target; save(); return showHome(); }
   const a = b.dataset.act;
   if (a === 'rules') openPanel(RULES());
+  else if (a === 'tutorial') startTutorial();
   else if (a === 'back') showHome();
   else if (a === 'close') { closePanel(); step(); }
   else if (a === 'resume') { closePanel(); step(); }
