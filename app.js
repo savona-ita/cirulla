@@ -489,27 +489,60 @@ function deckPreview(k) {
   CardArt.setDeck(curK);
   return html;
 }
+const LEVEL_TIP = { facile: 'Gioca un po’ a caso e lascia spesso scope.', normale: 'Sta attento alle scope ma non guarda le tue carte scoperte.', difficile: 'Conta le carte, guarda quelle scoperte e calcola cosa ti lascia.' };
+const ICON = {
+  learn: '<svg viewBox="0 0 24 24"><path d="M12 4L2 9l10 5l10-5zM6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  rules: '<svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z M9 11h6M9 15h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
+  stats: '<svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+  gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+};
 function homeHTML() {
   const saved = st && st.phase !== 'gameOver';
-  const m = prefs.matta;
-  const mOpt = (v, l) => `<button class="opt ${m === v ? 'on' : ''}" data-matta="${v}">${l}</button>`;
-  const tOpt = v => `<button class="opt ${prefs.target === v ? 'on' : ''}" data-target="${v}">${v}</button>`;
-  return `<h2>Cirulla</h2><p class="muted">La scopa genovese, con il 15 e l’asso che piglia tutto.</p>
-    ${!prefs.tutDone ? '<button class="big gold" data-act="tutorial">Impara a giocare</button>' : ''}
+  const later = saved && (st.level || 'difficile') !== prefs.level ? ' Vale dalla prossima partita.' : '';
+  const bgK = prefs.bg || prefs.deck, bgName = prefs.bg ? 'sfondo ' + CardArt.DECKS[prefs.bg].name : 'sfondo del mazzo';
+  return `<div class="home"><h2>Cirulla</h2><p class="muted">La scopa genovese, con il 15 e l’asso che piglia tutto.</p>
+    ${!prefs.tutDone ? `<button class="big gold" data-act="tutorial">Impara a giocare</button>` : ''}
     ${saved ? '<button class="big" data-act="resume">Riprendi la partita</button>' : ''}
+    <h3>${saved ? 'Oppure inizia una nuova partita' : 'Nuova partita'}</h3>
     <div class="modes">
       <button class="mode" data-mode="1"><span class="ic">♠&#xFE0E;</span><div><b>Tu contro il computer</b><span>Uno contro uno</span></div></button>
-      <button class="mode" data-mode="2"><span class="ic">♥&#xFE0E;♣&#xFE0E;</span><div><b>In coppia con il computer</b><span>Tu e il tuo compagno contro due avversari</span></div></button>
+      <button class="mode" data-mode="2"><span class="ic">♥&#xFE0E;♣&#xFE0E;</span><div><b>In coppia con il computer</b><span>Tu e il compagno contro due avversari</span></div></button>
     </div>
-    <h3>Livello del computer</h3><div class="row">${Object.keys(LEVEL_NAME).map(k => `<button class="opt ${prefs.level === k ? 'on' : ''}" data-level="${k}">${LEVEL_NAME[k]}</button>`).join('')}</div>
-    <p class="muted lvl">${{ facile: 'Gioca un po’ a caso e lascia spesso scope.', normale: 'Sta attento alle scope ma non guarda le tue carte scoperte.', difficile: 'Conta le carte, guarda quelle scoperte e calcola cosa ti lascia.' }[prefs.level]}${st && st.phase !== 'gameOver' && (st.level || 'difficile') !== prefs.level ? ' Vale dalla prossima partita.' : ''}</p>
-    <h3>Mazzo</h3><div class="row decks">${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt dk ${prefs.deck === k ? 'on' : ''}" data-deck="${k}">${d.name}${deckPreview(k)}</button>`).join('')}</div>
-    <h3>Sfondo</h3><div class="row bgs"><button class="opt bg ${prefs.bg ? '' : 'on'}" data-bgpick=""><span class="sw auto"></span>Come il mazzo</button>${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt bg ${prefs.bg === k ? 'on' : ''}" data-bgpick="${k}"><span class="sw" data-bg="${k}"></span>${d.name}</button>`).join('')}</div>
-    <h3>Matta</h3><div class="row">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'Nessuna')}</div>
-    <h3>Punti per vincere</h3><div class="row">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>
-    ${prefs.tutDone ? '<button class="big sec" data-act="tutorial">Tutorial: impara a giocare</button>' : ''}
-    <button class="big sec" data-act="stats">Statistiche</button>
-    <button class="big sec" data-act="rules">Regole in breve</button>`;
+    <h3>Livello del computer</h3>
+    <div class="seg">${Object.keys(LEVEL_NAME).map(k => `<button class="${prefs.level === k ? 'on' : ''}" data-level="${k}">${LEVEL_NAME[k]}</button>`).join('')}</div>
+    <p class="muted lvl">${LEVEL_TIP[prefs.level]}${later}</p>
+    <button class="table-card" data-act="settings" data-bg="${bgK}">
+      ${deckPreview(prefs.deck)}
+      <span class="tc-txt"><b>${CardArt.DECKS[prefs.deck].name}</b><span>${bgName} · Matta ${prefs.matta ? CardArt.label({ s: prefs.matta, v: 7 }) : 'nessuna'} · a ${prefs.target} punti</span></span>
+      <span class="tc-go">${ICON.gear}Cambia</span>
+    </button>
+    <div class="tools">
+      <button data-act="tutorial">${ICON.learn}Tutorial</button>
+      <button data-act="rules">${ICON.rules}Regole</button>
+      <button data-act="stats">${ICON.stats}Statistiche</button>
+    </div></div>`;
+}
+function settingsHTML() {
+  const m = prefs.matta;
+  const mOpt = (v, l) => `<button class="${m === v ? 'on' : ''}" data-matta="${v}">${l}</button>`;
+  const tOpt = v => `<button class="${prefs.target === v ? 'on' : ''}" data-target="${v}">${v}</button>`;
+  return `<h2>Tavolo e regole</h2>
+    <h3>Mazzo <small>${CardArt.DECKS[prefs.deck].name}</small></h3>
+    <div class="hs" data-hs="deck">${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt dk ${prefs.deck === k ? 'on' : ''}" data-deck="${k}">${d.name}${deckPreview(k)}</button>`).join('')}</div>
+    <h3>Sfondo <small>${prefs.bg ? CardArt.DECKS[prefs.bg].name : 'come il mazzo'}</small></h3>
+    <div class="hs" data-hs="bg"><button class="opt bg ${prefs.bg ? '' : 'on'}" data-bgpick=""><span class="sw" data-bg="${prefs.deck}"></span>Come il mazzo</button>${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt bg ${prefs.bg === k ? 'on' : ''}" data-bgpick="${k}"><span class="sw" data-bg="${k}"></span>${d.name}</button>`).join('')}</div>
+    <h3>Matta</h3><div class="seg five">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'No')}</div>
+    <p class="muted lvl">Un 7 che vale la carta che ti serve per bussare e per il 15 iniziale.</p>
+    <h3>Punti per vincere</h3><div class="seg">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>
+    <button class="big" data-act="back">Fatto</button>`;
+}
+function showSettings() {
+  const p = $('panel'), keep = ui.panel === 'settings';
+  const top = p.scrollTop, hs = {};
+  if (keep) p.querySelectorAll('[data-hs]').forEach(e => hs[e.dataset.hs] = e.scrollLeft);
+  openPanel(settingsHTML(), 'settings');
+  if (keep) { p.scrollTop = top; p.querySelectorAll('[data-hs]').forEach(e => e.scrollLeft = hs[e.dataset.hs] || 0); }
+  else p.querySelectorAll('[data-hs] .on').forEach(e => e.scrollIntoView({ inline: 'center', block: 'nearest' }));
 }
 
 const RULES = () => `<h2>Regole</h2><div class="rules">
@@ -609,13 +642,14 @@ $('panel').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.mode) return newGame(+b.dataset.mode);
-  if (b.dataset.matta !== undefined) { prefs.matta = b.dataset.matta; save(); return showHome(); }
-  if (b.dataset.bgpick !== undefined) { prefs.bg = b.dataset.bgpick; applyBg(); save(); return showHome(); }
-  if (b.dataset.deck) { prefs.deck = b.dataset.deck; CardArt.setDeck(prefs.deck); applyBg(); save(); render(); if (st && st.hand.lastMove) setInfo(describe(st.hand.lastMove)); return showHome(); }
-  if (b.dataset.level) { prefs.level = b.dataset.level; save(); return showHome(); }
-  if (b.dataset.target) { prefs.target = +b.dataset.target; save(); return showHome(); }
+  if (b.dataset.matta !== undefined) { prefs.matta = b.dataset.matta; save(); return showSettings(); }
+  if (b.dataset.bgpick !== undefined) { prefs.bg = b.dataset.bgpick; applyBg(); save(); return showSettings(); }
+  if (b.dataset.deck) { prefs.deck = b.dataset.deck; CardArt.setDeck(prefs.deck); applyBg(); save(); render(); if (st && st.hand.lastMove) setInfo(describe(st.hand.lastMove)); return showSettings(); }
+  if (b.dataset.level) { prefs.level = b.dataset.level; save(); const t = $('panel').scrollTop; showHome(); $('panel').scrollTop = t; return; }
+  if (b.dataset.target) { prefs.target = +b.dataset.target; save(); return showSettings(); }
   const a = b.dataset.act;
   if (a === 'rules') openPanel(RULES());
+  else if (a === 'settings') showSettings();
   else if (a === 'stats') openPanel(statsHTML());
   else if (a === 'resetStats') {
     if (b.dataset.sure) { stats = blankStats(); saveStats(); openPanel(statsHTML()); toast('Statistiche azzerate'); }
