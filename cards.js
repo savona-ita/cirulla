@@ -242,7 +242,6 @@ const back = () => `<svg viewBox="0 0 100 140" aria-hidden="true"><rect x=".5" y
 
 function setDeck(name) {
   D = DECKS[name] || DECKS.genovesi;
-  document.documentElement.dataset.deck = DECKS[name] ? name : 'genovesi';
   const r = document.documentElement.style;
   r.setProperty('--b1', D.back[0]); r.setProperty('--b2', D.back[1]);
   const pat = document.getElementById('backPat');

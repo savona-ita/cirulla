@@ -3,7 +3,9 @@ const E = window.Cirulla;
 const $ = id => document.getElementById(id);
 const KEY = 'cirulla-v1';
 let st = null;                 // stato della partita (JSON puro)
-let prefs = { mode: 1, matta: 'C', target: 51, deck: 'genovesi', sound: 'all', level: 'normale' };
+let prefs = { mode: 1, matta: 'C', target: 51, deck: 'genovesi', sound: 'all', level: 'normale', bg: '' };
+// sfondo: quello del mazzo, a meno che il giocatore ne abbia scelto un altro
+function applyBg() { document.documentElement.dataset.bg = CardArt.DECKS[prefs.bg] ? prefs.bg : (CardArt.DECKS[prefs.deck] ? prefs.deck : 'genovesi'); }
 // ---------- statistiche (salvate a parte, sopravvivono alle nuove partite) ----------
 const SKEY = 'cirulla-stats';
 const LEVEL_NAME = { facile: 'Facile', normale: 'Normale', difficile: 'Difficile' };
@@ -502,6 +504,7 @@ function homeHTML() {
     <h3>Livello del computer</h3><div class="row">${Object.keys(LEVEL_NAME).map(k => `<button class="opt ${prefs.level === k ? 'on' : ''}" data-level="${k}">${LEVEL_NAME[k]}</button>`).join('')}</div>
     <p class="muted lvl">${{ facile: 'Gioca un po’ a caso e lascia spesso scope.', normale: 'Sta attento alle scope ma non guarda le tue carte scoperte.', difficile: 'Conta le carte, guarda quelle scoperte e calcola cosa ti lascia.' }[prefs.level]}${st && st.phase !== 'gameOver' && (st.level || 'difficile') !== prefs.level ? ' Vale dalla prossima partita.' : ''}</p>
     <h3>Mazzo</h3><div class="row decks">${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt dk ${prefs.deck === k ? 'on' : ''}" data-deck="${k}">${d.name}${deckPreview(k)}</button>`).join('')}</div>
+    <h3>Sfondo</h3><div class="row bgs"><button class="opt bg ${prefs.bg ? '' : 'on'}" data-bgpick=""><span class="sw auto"></span>Come il mazzo</button>${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt bg ${prefs.bg === k ? 'on' : ''}" data-bgpick="${k}"><span class="sw" data-bg="${k}"></span>${d.name}</button>`).join('')}</div>
     <h3>Matta</h3><div class="row">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'Nessuna')}</div>
     <h3>Punti per vincere</h3><div class="row">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>
     ${prefs.tutDone ? '<button class="big sec" data-act="tutorial">Tutorial: impara a giocare</button>' : ''}
@@ -607,7 +610,8 @@ $('panel').addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.mode) return newGame(+b.dataset.mode);
   if (b.dataset.matta !== undefined) { prefs.matta = b.dataset.matta; save(); return showHome(); }
-  if (b.dataset.deck) { prefs.deck = b.dataset.deck; CardArt.setDeck(prefs.deck); save(); render(); if (st && st.hand.lastMove) setInfo(describe(st.hand.lastMove)); return showHome(); }
+  if (b.dataset.bgpick !== undefined) { prefs.bg = b.dataset.bgpick; applyBg(); save(); return showHome(); }
+  if (b.dataset.deck) { prefs.deck = b.dataset.deck; CardArt.setDeck(prefs.deck); applyBg(); save(); render(); if (st && st.hand.lastMove) setInfo(describe(st.hand.lastMove)); return showHome(); }
   if (b.dataset.level) { prefs.level = b.dataset.level; save(); return showHome(); }
   if (b.dataset.target) { prefs.target = +b.dataset.target; save(); return showHome(); }
   const a = b.dataset.act;
@@ -636,5 +640,6 @@ if (st) {
   if (st.phase === 'play') { setInfo('Partita ripresa'); step(); }
   else showHandEnd();
 } else showHome();
+applyBg();
 showSound();
 }
