@@ -3,7 +3,7 @@ const E = window.Cirulla;
 const $ = id => document.getElementById(id);
 const KEY = 'cirulla-v1';
 let st = null;                 // stato della partita (JSON puro)
-let prefs = { mode: 1, matta: 'C', target: 51, deck: 'genovesi' };
+let prefs = { mode: 1, matta: 'C', target: 51, deck: 'genovesi', sound: 'all' };
 const ui = { sel: null, pick: [], anim: null, timer: null, pre: null, preOn: false, moving: false };
 
 const SEATS2 = ['Tu', 'Computer'];
@@ -189,22 +189,8 @@ function drainEvents() {
 }
 
 // ---------- bussata: una mano che fa toc toc toc ----------
-let actx = null;
-function audio() { try { actx = actx || new (window.AudioContext || window.webkitAudioContext)(); if (actx.state === 'suspended') actx.resume(); } catch (e) {} }
-function tocSound() {
-  if (!actx || actx.state !== 'running') return;
-  const t = actx.currentTime, len = Math.floor(actx.sampleRate * .09);
-  const buf = actx.createBuffer(1, len, actx.sampleRate), d = buf.getChannelData(0);
-  for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 4);
-  const src = actx.createBufferSource(); src.buffer = buf;
-  const f = actx.createBiquadFilter(); f.type = 'lowpass'; f.frequency.value = 1100;
-  const g = actx.createGain(); g.gain.value = .9;
-  const o = actx.createOscillator(), og = actx.createGain();
-  o.frequency.setValueAtTime(190, t); o.frequency.exponentialRampToValueAtTime(70, t + .08);
-  og.gain.setValueAtTime(.7, t); og.gain.exponentialRampToValueAtTime(.001, t + .12);
-  src.connect(f).connect(g).connect(actx.destination); o.connect(og).connect(actx.destination);
-  src.start(t); o.start(t); o.stop(t + .13);
-}
+function audio() { Sfx.unlock(); }
+function tocSound() { Sfx.play('knock'); }
 const SK = 'fill="#f6d7b8" stroke="#14110f" stroke-width="2.2" stroke-linejoin="round"';
 const FIST = `<svg viewBox="0 0 120 100" aria-hidden="true">
   <rect x="2" y="30" width="30" height="42" rx="3" fill="#1f4fa3" stroke="#14110f" stroke-width="2.2"/>
@@ -300,6 +286,7 @@ function seatEl(seat) {
   return seat === 1 ? $('right') : seat === 2 ? $('top') : $('left');
 }
 function scopaFx(text = 'Scopa!') {
+  Sfx.play('scopa');
   const t = $('table');
   t.classList.remove('flash'); void t.offsetWidth; t.classList.add('flash');
   if (navigator.vibrate) try { navigator.vibrate([40, 40, 60]); } catch (e) {}
@@ -325,6 +312,7 @@ async function beginHand() {
     await dealerFx(); if (st !== game) return;
     $('app').classList.remove('dealing');
     flip(new Map(), { deal: true, slow: true }); drainEvents();
+    Sfx.play('deal', document.querySelectorAll('#table .card, #hand .card').length, .17);
     await pause(700 + 170 * document.querySelectorAll('#table .card, #hand .card').length); if (st !== game) return;
     if (ev) {
       setInfo(`In tavola fa <b>${ev.sum}</b>: ${ev.seat === 0 ? 'dai tu le carte e prendi' : esc(seatName(ev.seat)) + ' dà le carte e prende'} tutto`);
@@ -365,6 +353,7 @@ async function animateMove(seat, cardId, optIdx) {
   flip(old, { skip: 't' + c.id });
   // 2. la carta scivola sulla tavola, con una leggera rotazione che si raddrizza
   const inc = $('table').querySelector(`[data-t="${c.id}"]`);
+  Sfx.play('card');
   if (inc && src && !RM) {
     const n = inc.getBoundingClientRect(), [sx, sy] = center(src), [nx, ny] = center(n);
     await inc.animate([{ transform: `translate(${sx - nx}px,${sy - ny}px) scale(${src.width / n.width}) rotate(${seat === 0 ? -7 : 9}deg)` },
@@ -378,6 +367,7 @@ async function animateMove(seat, cardId, optIdx) {
     if (st !== game) return;
     // 4. le carte prese scivolano tutte assieme verso chi ha preso
     const dest = center(seatEl(seat).getBoundingClientRect());
+    Sfx.play('capture', ids.length + 1);
     const els = [inc, ...ids.map(id => $('table').querySelector(`[data-t="${id}"]`))].filter(Boolean);
     await Promise.all(els.map((e, i) => {
       const [x, y] = center(e.getBoundingClientRect());
@@ -394,7 +384,9 @@ async function animateMove(seat, cardId, optIdx) {
   const mv = E.play(st, seat, cardId, optIdx);
   setInfo(describe(mv));
   save(); render();
-  flip(before, { dur: 420, deal: st.phase === 'play' && st.hand.round !== round });
+  const dealt = st.phase === 'play' && st.hand.round !== round;
+  flip(before, { dur: 420, deal: dealt });
+  if (dealt) Sfx.play('deal', st.n * 3, .07);
   if (mv.scopa) scopaFx();
   drainEvents();
 }
@@ -402,15 +394,17 @@ async function animateMove(seat, cardId, optIdx) {
 function step() {
   clearTimeout(ui.timer);
   if (!st || ui.moving) return;
+  if (!$('ov').hidden && ui.panel !== 'end') return;   // con il menu aperto la partita resta in pausa
   if (st.phase === 'handEnd' || st.phase === 'gameOver') { ui.timer = setTimeout(showHandEnd, 700); return; }
   const t = st.hand.turn;
   if (t !== 0) ui.timer = setTimeout(() => { const m = E.chooseMove(st, t); doMove(t, m.cardId, m.opt); }, 500);
 }
 
 // ---------- pannelli ----------
-function openPanel(html) { $('panel').innerHTML = html; $('ov').hidden = false; }
-function closePanel() { $('ov').hidden = true; }
+function openPanel(html, kind = 'menu') { $('panel').innerHTML = html; $('ov').hidden = false; ui.panel = kind; }
+function closePanel() { $('ov').hidden = true; ui.panel = null; }
 
+const TROPHY = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 6H46V22C46 34 40 40 32 40C24 40 18 34 18 22Z" fill="#f2c14e" stroke="#8a6410" stroke-width="2.5"/><path d="M18 12H8C8 24 14 28 19 28M46 12H56C56 24 50 28 45 28" fill="none" stroke="#8a6410" stroke-width="3"/><path d="M28 40H36V50H28Z" fill="#d9a325"/><path d="M18 50H46V58H18Z" fill="#0d4b31"/><path d="M26 14L30 22" stroke="#fff" stroke-width="3" opacity=".6"/></svg>';
 function showHandEnd() {
   const sc = st.lastScore, tn = teamNames(), h = st.hand;
   const rows = sc.rows.map(r => `<tr><td>${r.name}</td><td>${r.val[0]}</td><td class="p">${r.pts[0] || ''}</td><td>${r.val[1]}</td><td class="p">${r.pts[1] || ''}</td></tr>`).join('');
@@ -419,7 +413,7 @@ function showHandEnd() {
   let btn = '<button class="big" data-act="next">Prossima smazzata</button>';
   if (st.phase === 'gameOver') {
     const won = st.winner === 0;
-    title = won ? (st.n === 4 ? 'Avete vinto!' : 'Hai vinto!') : (st.n === 4 ? 'Hanno vinto loro' : 'Ha vinto il computer');
+    title = won ? `<span class="trophy">${TROPHY}</span>` + (st.n === 4 ? 'Avete vinto!' : 'Hai vinto!') : (st.n === 4 ? 'Hanno vinto loro' : 'Ha vinto il computer');
     if (st.capotto) sub += `<p><b>Capotto:</b> ${tn[st.winner]} ha preso tutti i ${CardArt.suitName('Q')}.</p>`;
     btn = '<button class="big" data-act="again">Nuova partita</button><button class="big sec" data-act="home">Cambia modalità</button>';
   }
@@ -427,7 +421,26 @@ function showHandEnd() {
     <table><thead><tr><th></th><th colspan="2">${tn[0]}</th><th colspan="2">${tn[1]}</th></tr></thead><tbody>${rows}
     <tr class="tot"><td>Smazzata</td><td></td><td class="p">${sc.tot[0]}</td><td></td><td class="p">${sc.tot[1]}</td></tr>
     <tr class="tot"><td>Totale</td><td></td><td class="p">${st.score[0]}</td><td></td><td class="p">${st.score[1]}</td></tr></tbody></table>
-    <p class="muted">Si vince a ${st.target} punti.</p>${btn}`);
+    <p class="muted">Si vince a ${st.target} punti.</p>${btn}`, 'end');
+  if (st.phase === 'gameOver' && !ui.celebrated) {
+    ui.celebrated = true;
+    if (st.winner === 0) { Sfx.play('win'); confetti(); } else Sfx.play('lose');
+  }
+}
+function confetti() {
+  if (RM) return;
+  const cols = ['#f2c14e', '#c8102e', '#1f4fa3', '#2fbf4a', '#ff8a1f', '#fff'];
+  for (let i = 0; i < 90; i++) {
+    const d = document.createElement('div');
+    d.className = 'confetto';
+    d.style.left = Math.random() * 100 + 'vw';
+    d.style.background = cols[i % cols.length];
+    d.style.width = (6 + Math.random() * 6) + 'px'; d.style.height = (10 + Math.random() * 8) + 'px';
+    document.body.appendChild(d);
+    const dx = (Math.random() - .5) * 160, rot = (Math.random() - .5) * 1440, dur = 2600 + Math.random() * 1800;
+    d.animate([{ transform: 'translate(0,-20px) rotate(0)', opacity: 1 }, { transform: `translate(${dx}px,${innerHeight + 40}px) rotate(${rot}deg)`, opacity: .9 }],
+      { duration: dur, delay: Math.random() * 700, easing: 'cubic-bezier(.3,.6,.6,1)', fill: 'backwards' }).finished.then(() => d.remove());
+  }
 }
 
 function deckPreview(k) {
@@ -466,7 +479,7 @@ function showHome() { openPanel(homeHTML()); }
 function newGame(mode) {
   prefs.mode = mode;
   st = E.newGame({ mode, mattaSuit: prefs.matta || null, target: prefs.target, manual: true });
-  ui.sel = null; ui.anim = null;
+  ui.sel = null; ui.anim = null; ui.celebrated = false;
   setInfo(st.hand.turn === 0 ? 'Inizi tu' : `Inizia ${esc(seatName(st.hand.turn))}`);
   closePanel(); save(); beginHand();
 }
@@ -528,18 +541,30 @@ $('table').addEventListener('click', e => {
   render();
 });
 $('lastBtn').addEventListener('click', showLast);
+const SND = {
+  all: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7M18.5 6a8.5 8.5 0 0 1 0 12" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  sfx: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 8.5a5 5 0 0 1 0 7" stroke="currentColor" stroke-width="2" fill="none" stroke-linecap="round"/></svg>',
+  off: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
+};
+const SND_LABEL = { all: 'Musica ed effetti', sfx: 'Solo effetti', off: 'Muto' };
+function showSound() { $('soundBtn').innerHTML = SND[prefs.sound]; $('soundBtn').setAttribute('aria-label', 'Suono: ' + SND_LABEL[prefs.sound]); }
+$('soundBtn').addEventListener('click', () => {
+  prefs.sound = { all: 'sfx', sfx: 'off', off: 'all' }[prefs.sound] || 'all';
+  Sfx.setMode(prefs.sound); Sfx.unlock(); showSound(); save(); toast(SND_LABEL[prefs.sound]);
+});
+document.addEventListener('pointerdown', () => Sfx.unlock(), { capture: true });
 $('menuBtn').addEventListener('click', () => { clearTimeout(ui.timer); showHome(); });
 $('panel').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.mode) return newGame(+b.dataset.mode);
   if (b.dataset.matta !== undefined) { prefs.matta = b.dataset.matta; save(); return showHome(); }
-  if (b.dataset.deck) { prefs.deck = b.dataset.deck; CardArt.setDeck(prefs.deck); save(); render(); return showHome(); }
+  if (b.dataset.deck) { prefs.deck = b.dataset.deck; CardArt.setDeck(prefs.deck); save(); render(); if (st && st.hand.lastMove) setInfo(describe(st.hand.lastMove)); return showHome(); }
   if (b.dataset.target) { prefs.target = +b.dataset.target; save(); return showHome(); }
   const a = b.dataset.act;
   if (a === 'rules') openPanel(RULES());
   else if (a === 'back') showHome();
-  else if (a === 'close') closePanel();
+  else if (a === 'close') { closePanel(); step(); }
   else if (a === 'resume') { closePanel(); step(); }
   else if (a === 'next') { E.startHand(st); setInfo(`Smazzata ${st.handNo}: dà le carte ${esc(seatName(st.dealer))}`); closePanel(); save(); beginHand(); }
   else if (a === 'again') newGame(st.mode);
@@ -547,12 +572,14 @@ $('panel').addEventListener('click', e => {
 });
 
 // ---------- avvio ----------
+Sfx.setMode(prefs.sound);
 const saved = load();
 if (saved) { if (saved.prefs) prefs = Object.assign(prefs, saved.prefs);
-  CardArt.setDeck(prefs.deck); if (saved.st && saved.st.ver === 1) st = saved.st; }
+  CardArt.setDeck(prefs.deck); Sfx.setMode(prefs.sound || 'all'); if (saved.st && saved.st.ver === 1) st = saved.st; }
 if (st) {
   render();
   if (st.phase === 'play') { setInfo('Partita ripresa'); step(); }
   else showHandEnd();
 } else showHome();
+showSound();
 }
