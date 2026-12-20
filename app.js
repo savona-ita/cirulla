@@ -344,7 +344,7 @@ async function beginHand() {
 async function doMove(seat, cardId, optIdx) {
   if (ui.moving) return;
   ui.moving = true;
-  try { await animateMove(seat, cardId, optIdx); } finally { ui.moving = false; }
+  try { await animateMove(seat, cardId, optIdx); } finally { ui.moving = false; if (st) render(); }
   step();
 }
 async function animateMove(seat, cardId, optIdx) {
