@@ -364,25 +364,31 @@ async function animateMove(seat, cardId, optIdx) {
   // 2. la carta scivola sulla tavola, con una leggera rotazione che si raddrizza
   const inc = $('table').querySelector(`[data-t="${c.id}"]`);
   Sfx.play('card');
+  // con una presa la carta giocata si posa sopra la prima carta presa, un po' storta (come nel tutorial)
+  const tgt0 = ids.length ? $('table').querySelector(`[data-t="${ids[0]}"]`) : null;
+  let land = 'none', home = null;
+  if (inc) home = center(inc.getBoundingClientRect());
+  if (inc && tgt0) { const [tx, ty] = center(tgt0.getBoundingClientRect()); land = `translate(${tx - home[0] + 14}px,${ty - home[1] + 10}px) rotate(6deg)`; }
   if (inc && src && !RM) {
     const n = inc.getBoundingClientRect(), [sx, sy] = center(src), [nx, ny] = center(n);
     await inc.animate([{ transform: `translate(${sx - nx}px,${sy - ny}px) scale(${src.width / n.width}) rotate(${seat === 0 ? -7 : 9}deg)` },
-      { transform: 'none' }], { duration: seat === 0 ? 340 : 440, easing: EASE_OUT }).finished;
+      { transform: land }], { duration: seat === 0 ? 380 : 460, easing: EASE_OUT, fill: 'forwards' }).finished;
   } else await pause(200);
   if (st !== game) return;
   // 3. pausa: la carta giocata e quelle prese si illuminano insieme
   if (ids.length) {
-    inc && inc.classList.add('take');
+    const taken = ids.map(id => $('table').querySelector(`[data-t="${id}"]`)).filter(Boolean);
+    inc && inc.classList.add('take'); taken.forEach(e => e.classList.add('take'));
     await pause(seat === 0 ? 420 : 560);
     if (st !== game) return;
     // 4. le carte prese scivolano tutte assieme verso chi ha preso
     const dest = center(seatEl(seat).getBoundingClientRect());
     Sfx.play('capture', ids.length + 1);
-    const els = [inc, ...ids.map(id => $('table').querySelector(`[data-t="${id}"]`))].filter(Boolean);
+    const els = [inc, ...taken].filter(Boolean);
     await Promise.all(els.map((e, i) => {
-      const [x, y] = center(e.getBoundingClientRect());
+      const [x, y] = e === inc ? home : center(e.getBoundingClientRect());
       e.classList.add('fly');
-      return RM ? null : e.animate([{ transform: 'none', opacity: 1 },
+      return RM ? null : e.animate([{ transform: e === inc ? land : 'none', opacity: 1 },
         { transform: `translate(${dest[0] - x}px,${dest[1] - y}px) scale(.38) rotate(${i % 2 ? 8 : -8}deg)`, opacity: .15 }],
         { duration: 440, delay: i * 45, easing: EASE_IN, fill: 'forwards' }).finished;
     }));
