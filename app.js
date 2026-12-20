@@ -3,7 +3,15 @@ const E = window.Cirulla;
 const $ = id => document.getElementById(id);
 const KEY = 'cirulla-v1';
 let st = null;                 // stato della partita (JSON puro)
-let prefs = { mode: 1, matta: 'C', target: 51, deck: 'genovesi', sound: 'all' };
+let prefs = { mode: 1, matta: 'C', target: 51, deck: 'genovesi', sound: 'all', level: 'normale' };
+// ---------- statistiche (salvate a parte, sopravvivono alle nuove partite) ----------
+const SKEY = 'cirulla-stats';
+const LEVEL_NAME = { facile: 'Facile', normale: 'Normale', difficile: 'Difficile' };
+const blankStats = () => ({ played: 0, won: 0, hands: 0, scope: 0, bussate: 0, bussPts: 0, capotti: 0, bestHand: 0, streak: 0, bestStreak: 0,
+  lv: { facile: [0, 0], normale: [0, 0], difficile: [0, 0] }, md: { 1: [0, 0], 2: [0, 0] } });
+let stats = blankStats();
+try { stats = Object.assign(blankStats(), JSON.parse(localStorage.getItem(SKEY)) || {}); } catch (e) {}
+function saveStats() { try { localStorage.setItem(SKEY, JSON.stringify(stats)); } catch (e) {} }
 const ui = { sel: null, pick: [], anim: null, timer: null, pre: null, preOn: false, moving: false };
 
 const SEATS2 = ['Tu', 'Computer'];
@@ -388,6 +396,7 @@ async function animateMove(seat, cardId, optIdx) {
   flip(before, { dur: 420, deal: dealt });
   if (dealt) Sfx.play('deal', st.n * 3, .07);
   if (mv.scopa) scopaFx();
+  if (mv.scopa && seat === 0) { stats.scope++; saveStats(); }
   drainEvents();
 }
 
@@ -397,7 +406,7 @@ function step() {
   if (!$('ov').hidden && ui.panel !== 'end') return;   // con il menu aperto la partita resta in pausa
   if (st.phase === 'handEnd' || st.phase === 'gameOver') { ui.timer = setTimeout(showHandEnd, 700); return; }
   const t = st.hand.turn;
-  if (t !== 0) ui.timer = setTimeout(() => { const m = E.chooseMove(st, t); doMove(t, m.cardId, m.opt); }, 500);
+  if (t !== 0) ui.timer = setTimeout(() => { const m = E.chooseMove(st, t, null, t === 2 ? 'difficile' : st.level || 'difficile'); doMove(t, m.cardId, m.opt); }, 500);
 }
 
 // ---------- pannelli ----------
@@ -422,10 +431,38 @@ function showHandEnd() {
     <tr class="tot"><td>Smazzata</td><td></td><td class="p">${sc.tot[0]}</td><td></td><td class="p">${sc.tot[1]}</td></tr>
     <tr class="tot"><td>Totale</td><td></td><td class="p">${st.score[0]}</td><td></td><td class="p">${st.score[1]}</td></tr></tbody></table>
     <p class="muted">Si vince a ${st.target} punti.</p>${btn}`, 'end');
+  recordStats(sc);
   if (st.phase === 'gameOver' && !ui.celebrated) {
     ui.celebrated = true;
     if (st.winner === 0) { Sfx.play('win'); confetti(); } else Sfx.play('lose');
   }
+}
+function recordStats(sc) {
+  if (st.statHand === st.handNo) return;              // già contata (es. dopo un ricaricamento)
+  st.statHand = st.handNo;
+  stats.hands++; stats.bestHand = Math.max(stats.bestHand, sc.tot[0]);
+  if (st.phase === 'gameOver') {
+    const won = st.winner === 0, lv = st.level || 'difficile';
+    stats.played++; stats.lv[lv][0]++; stats.md[st.mode][0]++;
+    if (won) { stats.won++; stats.lv[lv][1]++; stats.md[st.mode][1]++; stats.streak++; stats.bestStreak = Math.max(stats.bestStreak, stats.streak); }
+    else stats.streak = 0;
+    if (won && st.capotto) stats.capotti++;
+  }
+  saveStats(); save();
+}
+const pct = (w, p) => p ? Math.round(100 * w / p) + '%' : '–';
+function statsHTML() {
+  const S = stats, tile = (n, l) => `<div class="stile"><b>${n}</b><span>${l}</span></div>`;
+  const bar = (l, [p, w]) => `<div class="sbar"><span>${l}</span><div><i style="width:${p ? 100 * w / p : 0}%"></i></div><em>${p ? `${w} su ${p}` : 'nessuna'}</em></div>`;
+  return `<h2>Statistiche</h2>
+    ${S.played ? '' : '<p class="muted">Non hai ancora finito una partita: i numeri si riempiono man mano che giochi.</p>'}
+    <div class="stiles">${tile(S.played, 'partite')}${tile(S.won, 'vinte')}${tile(pct(S.won, S.played), 'vittorie')}
+    ${tile(S.streak, 'serie attuale')}${tile(S.bestStreak, 'serie migliore')}${tile(S.scope, 'scope fatte')}
+    ${tile(S.bussate, 'bussate')}${tile(S.bestHand, 'record in una smazzata')}${tile(S.capotti, 'capotti')}</div>
+    <h3>Vittorie per livello</h3>${Object.keys(LEVEL_NAME).map(k => bar(LEVEL_NAME[k], S.lv[k])).join('')}
+    <h3>Vittorie per modalità</h3>${bar('Contro il computer', S.md[1])}${bar('In coppia', S.md[2])}
+    <button class="big" data-act="back">Indietro</button>
+    <button class="tskip" data-act="resetStats">Azzera le statistiche</button>`;
 }
 function confetti() {
   if (RM) return;
@@ -462,10 +499,13 @@ function homeHTML() {
       <button class="mode" data-mode="1"><span class="ic">♠&#xFE0E;</span><div><b>Tu contro il computer</b><span>Uno contro uno</span></div></button>
       <button class="mode" data-mode="2"><span class="ic">♥&#xFE0E;♣&#xFE0E;</span><div><b>In coppia con il computer</b><span>Tu e il tuo compagno contro due avversari</span></div></button>
     </div>
+    <h3>Livello del computer</h3><div class="row">${Object.keys(LEVEL_NAME).map(k => `<button class="opt ${prefs.level === k ? 'on' : ''}" data-level="${k}">${LEVEL_NAME[k]}</button>`).join('')}</div>
+    <p class="muted lvl">${{ facile: 'Gioca un po’ a caso e lascia spesso scope.', normale: 'Sta attento alle scope ma non guarda le tue carte scoperte.', difficile: 'Conta le carte, guarda quelle scoperte e calcola cosa ti lascia.' }[prefs.level]}${st && st.phase !== 'gameOver' && (st.level || 'difficile') !== prefs.level ? ' Vale dalla prossima partita.' : ''}</p>
     <h3>Mazzo</h3><div class="row decks">${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt dk ${prefs.deck === k ? 'on' : ''}" data-deck="${k}">${d.name}${deckPreview(k)}</button>`).join('')}</div>
     <h3>Matta</h3><div class="row">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'Nessuna')}</div>
     <h3>Punti per vincere</h3><div class="row">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>
     ${prefs.tutDone ? '<button class="big sec" data-act="tutorial">Tutorial: impara a giocare</button>' : ''}
+    <button class="big sec" data-act="stats">Statistiche</button>
     <button class="big sec" data-act="rules">Regole in breve</button>`;
 }
 
@@ -485,7 +525,7 @@ function startTutorial() {
 
 function newGame(mode) {
   prefs.mode = mode;
-  st = E.newGame({ mode, mattaSuit: prefs.matta || null, target: prefs.target, manual: true });
+  st = E.newGame({ mode, mattaSuit: prefs.matta || null, target: prefs.target, manual: true, level: prefs.level });
   ui.sel = null; ui.anim = null; ui.celebrated = false;
   setInfo(st.hand.turn === 0 ? 'Inizi tu' : `Inizia ${esc(seatName(st.hand.turn))}`);
   closePanel(); save(); beginHand();
@@ -513,6 +553,7 @@ $('actions').addEventListener('click', e => {
         { transform: 'perspective(600px) rotateY(-90deg)', offset: .46 }, { transform: 'perspective(600px) rotateY(0)' }],
         { duration: 520, delay: 1300 + i * 110, easing: 'ease-in-out' }));
     }
+    if (r) { stats.bussate++; stats.bussPts += r.pts; saveStats(); }
     if (r) toast(`Bussi: ${r.kind === 'decino' ? 'decino' : 'bàrsega'}, +${r.pts} punti`);
     else toast('Con queste carte non c’è niente da bussare');
     st.events = []; save(); render();
@@ -567,9 +608,15 @@ $('panel').addEventListener('click', e => {
   if (b.dataset.mode) return newGame(+b.dataset.mode);
   if (b.dataset.matta !== undefined) { prefs.matta = b.dataset.matta; save(); return showHome(); }
   if (b.dataset.deck) { prefs.deck = b.dataset.deck; CardArt.setDeck(prefs.deck); save(); render(); if (st && st.hand.lastMove) setInfo(describe(st.hand.lastMove)); return showHome(); }
+  if (b.dataset.level) { prefs.level = b.dataset.level; save(); return showHome(); }
   if (b.dataset.target) { prefs.target = +b.dataset.target; save(); return showHome(); }
   const a = b.dataset.act;
   if (a === 'rules') openPanel(RULES());
+  else if (a === 'stats') openPanel(statsHTML());
+  else if (a === 'resetStats') {
+    if (b.dataset.sure) { stats = blankStats(); saveStats(); openPanel(statsHTML()); toast('Statistiche azzerate'); }
+    else { b.dataset.sure = 1; b.textContent = 'Tocca di nuovo per confermare'; }
+  }
   else if (a === 'tutorial') startTutorial();
   else if (a === 'back') showHome();
   else if (a === 'close') { closePanel(); step(); }

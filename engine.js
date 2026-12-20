@@ -33,7 +33,7 @@
       mattaSuit: o.mattaSuit === undefined ? 'C' : o.mattaSuit,
       target: o.target || 51,
       score: [0, 0], dealer: Math.floor((o.rnd || Math.random)() * n),
-      manual: !!o.manual, handNo: 0, phase: 'play', events: [], winner: null, lastScore: null
+      manual: !!o.manual, level: o.level || null, handNo: 0, phase: 'play', events: [], winner: null, lastScore: null
     };
     st.dealer = (st.dealer + n - 1) % n; // startHand avanza il mazziere
     startHand(st, o.rnd);
@@ -292,14 +292,52 @@
     return 1 - none;
   }
 
-  function chooseMove(st, seat, rnd) {
+  // Valore atteso delle carte che il prossimo giocatore può prendere dalla tavola lasciata così
+  function exposure(st, seat, table, known) {
+    if (!table.length) return 0;
+    const h = st.hand, nx = (seat + 1) % st.n;
+    if (!h.hands[nx].length && !h.deck.length) return 0;
+    const rev = h.hands[nx].filter(c => h.revealed[c.id]);
+    const hidden = Math.max(0, (h.hands[nx].length || 3) - rev.length);
+    const pool = newDeck().filter(c => !known.has(c.id)), u = pool.length;
+    const n = table.length, ace = table.some(c => val(c) === 1), all = table.reduce((a, c) => a + cardWorth(c), 0);
+    const best = new Array(11).fill(0);
+    for (let m = 1; m < (1 << n); m++) {
+      let sv = 0, w = 0;
+      for (let i = 0; i < n; i++) if (m & (1 << i)) { sv += val(table[i]); w += cardWorth(table[i]); }
+      if (sv <= 10) best[sv] = Math.max(best[sv], w);
+      if (sv < 15 && 15 - sv <= 10) best[15 - sv] = Math.max(best[15 - sv], w);
+    }
+    if (!ace) best[1] = all;
+    const items = [];
+    for (let v = 1; v <= 10; v++) {
+      if (!best[v]) continue;
+      let p;
+      if (rev.some(c => val(c) === v)) p = 1;
+      else { const k = pool.filter(c => c.v === v).length; let none = 1; for (let i = 0; i < hidden; i++) none *= Math.max(0, u - k - i) / Math.max(1, u - i); p = 1 - none; }
+      items.push([best[v], p]);
+    }
+    items.sort((a, b) => b[0] - a[0]);
+    let e = 0, miss = 1;
+    for (const [g, p] of items) { e += g * p * miss; miss *= 1 - p; }
+    return e;
+  }
+
+  // livelli del computer: quanto rumore nella scelta, quanto teme di lasciare scope, se guarda le carte scoperte
+  const LEVELS = {
+    facile: { noise: 9, risk: 2, sweep: 6, peek: false, look: 0 },
+    normale: { noise: 3, risk: 6, sweep: 10, peek: false, look: 0 },
+    difficile: { noise: 0.2, risk: 12, sweep: 12, peek: true, look: 1 }
+  };
+  function chooseMove(st, seat, rnd, level) {
     rnd = rnd || Math.random;
+    const L = LEVELS[level || st.level] || LEVELS.difficile;
     const h = st.hand, hand = h.hands[seat];
     const known = new Set();
     hand.forEach(c => known.add(c.id));
     h.table.forEach(c => known.add(c.id));
     h.piles.forEach(p => p.forEach(c => known.add(c.id)));
-    h.hands.forEach((hh, i) => { if (i !== seat) hh.forEach(c => { if (h.revealed[c.id]) known.add(c.id); }); });
+    if (L.peek) h.hands.forEach((hh, i) => { if (i !== seat) hh.forEach(c => { if (h.revealed[c.id]) known.add(c.id); }); });
     const last = h.deck.length === 0 && h.hands.every((x, i) => i === seat ? x.length === 1 : x.length === 0);
     let best = null;
     for (const c of hand) {
@@ -311,13 +349,15 @@
           const taken = h.table.filter(x => o.ids.includes(x.id));
           const rest = h.table.filter(x => !o.ids.includes(x.id));
           score = cardWorth(c) + taken.reduce((a, x) => a + cardWorth(x), 0);
-          if (!rest.length && !last) score += 12;
-          score -= 12 * sweepRisk(st, seat, rest, known);
+          if (!rest.length && !last) score += L.sweep;
+          score -= L.risk * sweepRisk(st, seat, rest, known);
+          if (L.look) score -= L.look * exposure(st, seat, rest, known);
         } else {
           const rest = h.table.concat([c]);
-          score = -0.8 * cardWorth(c) - 12 * sweepRisk(st, seat, rest, known) - 0.05 * (10 - c.v);
+          score = -0.8 * cardWorth(c) - L.risk * sweepRisk(st, seat, rest, known) - 0.05 * (10 - c.v);
+          if (L.look) score -= L.look * exposure(st, seat, rest, known);
         }
-        score += rnd() * 0.2;
+        score += rnd() * L.noise;
         if (!best || score > best.score) best = { cardId: c.id, opt: i, score };
       }
     }
@@ -326,7 +366,7 @@
 
   const api = {
     SUITS, SYM, SUIT_NAME, RANKS, label, teamOf, isMatta, newGame, startHand,
-    val, options, play, chooseMove, canKnock, knock, scoreHand, buona, initialTable, primiera
+    val, options, play, chooseMove, LEVELS, canKnock, knock, scoreHand, buona, initialTable, primiera
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Cirulla = api;
