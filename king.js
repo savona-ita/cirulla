@@ -106,7 +106,7 @@ function bidHTML(h) {
   const m = h.auction.min, who = h.sold ? `${NAMES[h.sold.buyer]} offre ${prese(h.sold.price)}` : `${NAMES[st.dealer]} vende a ${prese(m)}`;
   return `<span class="hint">${who}. ${h.sold ? 'Rilanci?' : 'Compri?'}</span><div class="kbid"><button class="chip alt" data-bid="0">Passo</button>${[m, m + 1, m + 2].filter(n => n <= K.MAX_PRICE).map(n => `<button class="chip" data-bid="${n}">Compro a ${n}</button>`).join('')}</div>`;
 }
-// suggerimenti: carte non giocabili oscurate e frase sotto la mano; si spengono da "Il tuo tavolo"
+// suggerimenti: carte non giocabili oscurate e frase sotto la mano; si spengono dal menu del King
 const hints = () => App.prefs.kingHints !== false;
 // senza suggerimenti il motivo si dice solo a chi tocca una carta non valida
 function whyNot() {
@@ -306,8 +306,8 @@ function statsHTML() {
     <h3>Vittorie per livello</h3>${App.levelBars(S.lv)}
     <button class="big" data-act="back">Indietro</button><button class="tskip" data-king="reset">Azzera le statistiche</button>`;
 }
-// parte del pannello "Il tuo tavolo" che riguarda solo il King
-function settingsHTML() {
+// scelta dei suggerimenti, nel menu principale del King
+function hintsHTML() {
   const on = hints(), b = (x, l) => `<button class="${on === x ? 'on' : ''}" data-king="hints" data-v="${x}">${l}</button>`;
   return `<h3>Suggerimenti</h3><div class="seg two">${b(true, 'Accesi')}${b(false, 'Spenti')}</div>
     <p class="muted lvl">${on ? 'Quando tocca a te, le carte che non puoi giocare si scuriscono e sotto la mano leggi cosa fare.' : 'Le carte restano tutte uguali e devi ricordarti tu le regole. Se tocchi una carta non valida, il gioco ti dice perché.'}</p>`;
@@ -321,7 +321,7 @@ function act(b) {
   const a = b.dataset.king;
   if (a === 'new') newGame();
   else if (a === 'next') { K.startHand(st); save(); App.closePanel(); deal(); }
-  else if (a === 'hints') { App.prefs.kingHints = b.dataset.v === 'true'; App.save(); render(); App.showSettings(); }
+  else if (a === 'hints') { App.prefs.kingHints = b.dataset.v === 'true'; App.save(); render(); const p = $('panel'), y = p.scrollTop; App.showHome(); p.scrollTop = y; }
   else if (a === 'rule') {
     App.prefs.kingRules = Object.assign({}, App.prefs.kingRules, { [b.dataset.k]: b.dataset.v === 'true' });
     if (st) { st.rules = Object.assign({}, K.RULES, App.prefs.kingRules); save(); }
@@ -366,7 +366,7 @@ new ResizeObserver(() => { if (!st || $('king').hidden) return; ui.moving ? rend
 
 window.King = {
   changedRules: () => { const r = App.prefs.kingRules || {}; return Object.keys(K.RULES).some(k => r[k] !== undefined && r[k] !== K.RULES[k]); },
-  settingsHTML, tableNote: () => hints() ? '' : ' · suggerimenti spenti',
+  hintsHTML,
   homeHTML, rulesHTML, houseHTML, statsHTML, levelTip, act, render,
   status: () => st && st.phase !== 'gameOver' ? `In corso, ${st.handNo} di 13` : '', resume() { render(); step(); }, hide() { clearTimeout(ui.timer); }
 };

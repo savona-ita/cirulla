@@ -527,10 +527,10 @@ function homeHTML() {
     </div>`}
     <h3>Livello del computer</h3>
     <div class="seg">${Object.keys(LEVEL_NAME).map(k => `<button class="${prefs.level === k ? 'on' : ''}" data-level="${k}">${LEVEL_NAME[k]}</button>`).join('')}</div>
-    <p class="muted lvl">${king ? King.levelTip(prefs.level, true) : LEVEL_TIP[prefs.level] + later}</p>
+    <p class="muted lvl">${king ? King.levelTip(prefs.level, true) : LEVEL_TIP[prefs.level] + later}</p>${king ? King.hintsHTML() : ''}
     <button class="table-card" data-act="settings" data-bg="${bgK}">
       ${deckPreview(prefs.deck)}
-      <span class="tc-txt"><b>${CardArt.DECKS[prefs.deck].name}</b><span>${bgName}${king ? King.tableNote() : ` · Matta ${prefs.matta ? CardArt.label({ s: prefs.matta, v: 7 }) : 'nessuna'} · a ${prefs.target} punti`}</span></span>
+      <span class="tc-txt"><b>${CardArt.DECKS[prefs.deck].name}</b><span>${bgName}${king ? '' : ` · Matta ${prefs.matta ? CardArt.label({ s: prefs.matta, v: 7 }) : 'nessuna'} · a ${prefs.target} punti`}</span></span>
       <span class="tc-go">${ICON.gear}Cambia</span>
     </button>
     <div class="tools${king ? ' three' : ''}">
@@ -549,7 +549,7 @@ function settingsHTML() {
     <div class="hs" data-hs="deck">${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt dk ${prefs.deck === k ? 'on' : ''}" data-deck="${k}">${d.name}${deckPreview(k)}</button>`).join('')}</div>
     <h3>Sfondo <small>${prefs.bg ? CardArt.DECKS[prefs.bg].name : 'come il mazzo'}</small></h3>
     <div class="hs" data-hs="bg"><button class="opt bg ${prefs.bg ? '' : 'on'}" data-bgpick=""><span class="sw" data-bg="${prefs.deck}"></span>Come il mazzo</button>${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt bg ${prefs.bg === k ? 'on' : ''}" data-bgpick="${k}"><span class="sw" data-bg="${k}"></span>${d.name}</button>`).join('')}</div>
-    ${prefs.game === 'king' ? King.settingsHTML() : `<h3>Matta</h3><div class="seg five">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'No')}</div>
+    ${prefs.game === 'king' ? '' : `<h3>Matta</h3><div class="seg five">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'No')}</div>
     <p class="muted lvl">Un 7 che vale la carta che ti serve per bussare e per il 15 iniziale.</p>
     <h3>Punti per vincere</h3><div class="seg">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>`}
     <button class="big" data-act="back">Fatto</button>`;
@@ -706,7 +706,7 @@ $('intro').addEventListener('click', e => {
   Intro.hide(); showGame(); showHome();
 });
 // quello che serve al King
-window.App = { prefs, save, showSettings, openPanel, closePanel, showHome, toast, confetti, cycleSound, TROPHY, panelKind: () => ui.panel,
+window.App = { prefs, save, openPanel, closePanel, showHome, toast, confetti, cycleSound, TROPHY, panelKind: () => ui.panel,
   levelBars: lv => Object.keys(LEVEL_NAME).map(k => sbar(LEVEL_NAME[k], lv[k])).join('') };
 function cycleSound() {
   prefs.sound = { all: 'sfx', sfx: 'off', off: 'all' }[prefs.sound] || 'all';
