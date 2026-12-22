@@ -6,7 +6,7 @@
 <title>Cirulla</title>
 <meta name="claude:search" content="Gioco di carte Cirulla per cellulare, la variante genovese della scopa. Si gioca da soli contro il computer oppure in coppia con il computer contro due avversari, su un tappeto verde con carte francesi. Prese per valore o per quindici, asso piglia tutto, bàrsega, decino e Matta, partita a 51 punti. Nella stessa app c’è anche il King: quattro giocatori, 52 carte e tredici smazzate con regole diverse, domino compreso.">
 <meta name="theme-color" content="#0d4b31">
-<meta name="cirulla-version" content="202612222236">
+<meta name="cirulla-version" content="202612222242">
 <meta http-equiv="Cache-Control" content="no-cache">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&family=Fredoka:wght@600&family=Orbitron:wght@800&family=Press+Start+2P&family=Cinzel:wght@700&family=Audiowide&family=Abril+Fatface&display=swap" rel="stylesheet">
@@ -207,7 +207,7 @@ tr.tot td{font-weight:800;font-size:17px;border-bottom:0}
 .rules p{font-size:15px}
 @media (max-width:430px){#bar h1{display:none}}
 /* telefono in orizzontale: tavola a sinistra, mano e comandi a destra */
-@media (orientation:landscape) and (max-height:560px){
+@media (orientation:landscape) and (max-height:640px){
   :root{--hw:min(13vw,22vh,96px);--mw:20px}
   #app{max-width:none;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);grid-template-rows:auto auto minmax(0,1fr) auto;column-gap:12px}
   #bar{grid-column:1/-1;padding-top:4px}
@@ -242,7 +242,7 @@ tr.tot td{font-weight:800;font-size:17px;border-bottom:0}
 .kt{font-weight:700;font-size:14px;color:var(--gold);white-space:nowrap}
 #ktable>.kplate{position:absolute}
 #ktable>.p1{right:6px;top:50%;transform:translateY(-50%)}#ktable>.p3{left:6px;top:50%;transform:translateY(-50%)}#ktable>.p2{top:6px;left:50%;transform:translateX(-50%)}
-.kslots{--tw:min(19.5cqw,23cqh,104px);position:absolute;left:50%;top:calc(50% + 34px)}
+.kslots{--tw:min(calc((50cqw - 84px)/1.45),23cqh,104px);position:absolute;left:50%;top:calc(50% + 34px)}
 .kslot{position:absolute;transform:translate(-50%,-50%)}
 .kslot.s0{top:calc(var(--tw)*.72)}.kslot.s2{top:calc(var(--tw)*-.72)}.kslot.s1{left:calc(var(--tw)*.95)}.kslot.s3{left:calc(var(--tw)*-.95)}
 .kslot .take{box-shadow:0 0 0 4px var(--gold),0 0 22px 4px rgba(242,193,78,.55)}
@@ -273,10 +273,11 @@ tr.tot td{font-weight:800;font-size:17px;border-bottom:0}
 .knext{margin-top:14px;padding:12px 14px;border-radius:14px;background:#e9e2d0}.knext span{font-size:13px;color:#55615a}.knext b{display:block;font-size:19px;color:#0d4b31}
 .klastc>div{text-align:center;font-size:13px}.klastc{--tw:64px}
 @media (max-width:430px){#kbar h1{display:none}}
-@media (orientation:landscape) and (max-height:560px){
+@media (orientation:landscape) and (max-height:640px){
   #king{max-width:none;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);grid-template-rows:auto auto auto minmax(0,1fr) auto;column-gap:12px}
   #kbar{grid-column:1/-1;padding-top:4px}#ktable{grid-column:1;grid-row:2/-1}
-  #kgoal{grid-column:2;grid-row:2;padding:4px 10px}#kstrip{min-height:36px;grid-column:2;grid-row:3}#kmine{grid-column:2;grid-row:4;align-self:end}#kact{grid-column:2;grid-row:5}#klast{min-height:36px}#kme{margin-bottom:3px}
+  #kgoal{grid-column:2;grid-row:2;padding:4px 10px}#kstrip{min-height:36px;grid-column:2;grid-row:3}#kmine{grid-column:2;grid-row:4;align-self:end}#kact{grid-column:2;grid-row:5}
+  #king.ask #kact{grid-column:1;grid-row:2/-1;align-self:end;padding:0 10px 10px;z-index:1}#klast{min-height:36px}#kme{margin-bottom:3px}
 }
 /* ---------- pagina d'apertura ---------- */
 #intro{position:fixed;inset:0;z-index:12;background:#241226;display:grid;grid-template-rows:auto minmax(0,1fr);color:#fff4dc}
@@ -288,7 +289,7 @@ tr.tot td{font-weight:800;font-size:17px;border-bottom:0}
 .iposter>*{position:absolute}
 .itxt{left:5cqw;top:6cqh;z-index:4;max-width:min(56cqw,340px)}
 .itxt b{display:block;font:400 clamp(44px,min(15cqw,20cqh),104px)/.95 "Abril Fatface",Georgia,serif}
-.itxt span{display:block;margin-top:8px;font-size:clamp(14.5px,3.2cqh,19px);line-height:1.3;font-weight:500}
+.itxt span{display:block;text-wrap:balance;margin-top:8px;font-size:clamp(14.5px,3.2cqh,19px);line-height:1.3;font-weight:500}
 .i-king .itxt span{margin-top:16px}
 .itxt em{white-space:nowrap;display:inline-block;margin-top:12px;padding:9px 18px;border-radius:999px;font-style:normal;font-weight:700;font-size:16px;background:#2b1a2e;color:#fff4dc}
 .ifan{left:50%;bottom:0;z-index:3;width:0;height:0;--cw:min(19cqw,25cqh)}
@@ -318,6 +319,7 @@ tr.tot td{font-weight:800;font-size:17px;border-bottom:0}
 .i-king .itxt em{background:#f2c14e;color:#2b1226}
 .i-king .itxt{max-width:39cqw}
 .i-king .itxt b{color:#ffe48a}
+@media (orientation:landscape) and (max-height:420px){#king:not(.ask) #kact{display:none}#ktip{font-size:12.5px;line-height:1.25}}
 @media (min-aspect-ratio:1/1){.iposters{grid-template-rows:none;grid-template-columns:1fr 1fr}}
 @media (orientation:landscape) and (max-height:480px){.ihead{padding-top:8px;padding-bottom:8px;font-size:20px}.itxt span{font-size:14px;margin-top:4px}.itxt em{margin-top:8px;padding:6px 14px}}
 .allgames{display:inline-flex;align-items:center;gap:6px;min-height:44px;margin:-8px 0 2px -8px;padding:0 12px 0 8px;border:0;background:none;color:#0d4b31;font-weight:700;font-size:15px}
@@ -362,14 +364,14 @@ tr.tot td{font-weight:800;font-size:17px;border-bottom:0}
 </div>
 <div id="intro" hidden></div>
 <div id="ov" hidden><div class="panel" id="panel"></div></div>
-<script src="engine.js?v=202612222236"></script>
-<script src="cards.js?v=202612222236"></script>
-<script src="decks2.js?v=202612222236"></script>
-<script src="sound.js?v=202612222236"></script>
-<script src="tutorial.js?v=202612222236"></script>
-<script src="king-engine.js?v=202612222236"></script>
-<script src="king.js?v=202612222236"></script>
-<script src="intro.js?v=202612222236"></script>
-<script src="app.js?v=202612222236"></script>
+<script src="engine.js?v=202612222242"></script>
+<script src="cards.js?v=202612222242"></script>
+<script src="decks2.js?v=202612222242"></script>
+<script src="sound.js?v=202612222242"></script>
+<script src="tutorial.js?v=202612222242"></script>
+<script src="king-engine.js?v=202612222242"></script>
+<script src="king.js?v=202612222242"></script>
+<script src="intro.js?v=202612222242"></script>
+<script src="app.js?v=202612222242"></script>
 </body>
 </html>

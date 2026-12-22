@@ -31,7 +31,7 @@ function info(type, trump) {
     cuori: [`Niente ${sn('C')}`, `Ogni carta di ${sn('C')} che prendi costa un punto.`],
     ultime: ['Niente ultime due', 'Le ultime due prese costano 4 punti ciascuna.'],
     prese: ['Niente prese', 'Ogni presa costa un punto.'],
-    domino: ['Domino', `Si parte dal 7 di ${sn('Q')} e si attaccano le carte in scala. Vince chi finisce per primo, gli altri pagano un punto per ogni carta rimasta.`],
+    domino: ['Domino', `Attacca le carte in scala dal 7. Chi finisce per primo prende un punto per ogni carta rimasta agli altri.`],
     dich: [trump ? `Comanda ${sn(trump)}` : 'Dichiarazione', 'Il mazziere sceglie il seme che comanda. Ogni presa vale un punto.'],
     sa: ['Senza atout', 'Nessun seme comanda. Ogni presa vale 2 punti.']
   }[type];
@@ -61,7 +61,10 @@ function render() {
   $('kno').innerHTML = `<small>smazzata</small>${st.handNo}/13`;
   $('kname').innerHTML = `<b>${name}</b>${h.trump ? sym(h.trump) : ''}`;
   $('ktip').textContent = h.sold && st.phase !== 'bid' ? saleTip(h.sold) : tip;
-  $('ktable').className = dom ? 'dom' : '';
+  // finché si sceglie il seme la tavola è vuota: nomi in alto e, col telefono in orizzontale, i pulsanti al suo posto
+  const calling = st.phase === 'declare' || st.phase === 'bid', ask = calling && h.turn === 0 && !ui.moving;
+  $('ktable').className = dom || calling ? 'dom' : '';
+  $('king').classList.toggle('ask', ask);
   let mid;
   if (dom) {
     const slot = (s, n, open) => open ? cardHTML({ id: s + n, s, n }, '', 'div', `data-t="${s + n}"`) : `<div class="kghost" data-t="${s + n}">${n}${sym(s)}</div>`;
@@ -71,10 +74,20 @@ function render() {
     const cards = ui.show ? ui.show.cards : h.trick;
     mid = `<div class="kslots">${cards.map(t => `<div class="kslot s${t.seat}">${cardHTML(t.card, ui.show && ui.show.lit === t.seat ? 'take' : '', 'div', `data-t="${t.card.id}"`)}</div>`).join('')}</div>`;
   }
-  $('ktable').innerHTML = (dom ? `<div class="kseats">${plate(3)}${plate(2)}${plate(1)}</div>` : plate(1) + plate(2) + plate(3)) + mid;
+  $('ktable').innerHTML = (dom || calling ? `<div class="kseats">${plate(3)}${plate(2)}${plate(1)}</div>` : plate(1) + plate(2) + plate(3)) + mid;
+  renderHand();
+  const turn = myTurn(), can = turn ? new Set(K.legal(st, 0).map(c => c.id)) : null;
+  $('kmine').classList.toggle('turn', (turn && !!can.size) || ((st.phase === 'declare' || st.phase === 'bid') && h.turn === 0));
+  $('kme').innerHTML = plate(0) + `<div class="kt">totale ${sign(st.score[0])}</div>`;
+  $('klast').disabled = !h.last || dom;
+  $('kact').innerHTML = ask && st.phase === 'bid' ? bidHTML(h)
+    : ask ? `<span class="hint">${h.sold ? 'Hai comprato: quale seme comanda?' : h.auction ? 'Nessuno compra: scegli tu il seme' : 'Quale seme comanda?'}</span><div class="ksuits">${K.SUITS.map(s => `<button class="chip alt" data-trump="${s}">${sym(s)}${CardArt.suitName(s)}</button>`).join('')}</div>${K.canSell(st) ? `<span class="hint">Oppure vendi la scelta. Quante prese chiedi?</span><div class="kprice">${[1, 2, 3, 4, 5, 6].map(n => `<button class="chip" data-sell="${n}" aria-label="Vendi a ${n}">${n}</button>`).join('')}</div>` : ''}`
+    : `<span class="hint">${hint(turn, can)}</span>`;
+}
+function renderHand() {
   // la mia mano: su due file quando le carte sono tante e lo schermo è stretto
-  const mine = order(h.hands[0]), turn = myTurn(), can = turn ? new Set(K.legal(st, 0).map(c => c.id)) : null;
-  const box = $('khand'), W = box.clientWidth, H = innerHeight, land = matchMedia('(orientation:landscape) and (max-height:560px)').matches;
+  const mine = order(st.hand.hands[0]), turn = myTurn(), can = turn ? new Set(K.legal(st, 0).map(c => c.id)) : null;
+  const box = $('khand'), W = box.clientWidth, H = innerHeight, land = matchMedia('(orientation:landscape) and (max-height:640px)').matches;
   const two = W < 520 && mine.length > 7, per = two ? Math.ceil(mine.length / 2) : mine.length;
   const w = Math.round(Math.min(W * .2, land ? H * .165 : H * .125, 92)), gap = Math.min(w + 6, (W - w - 4) / Math.max(1, per - 1));
   box.style.setProperty('--hw', w + 'px');
@@ -82,13 +95,6 @@ function render() {
     `data-id="${c.id}" style="margin-left:${i ? Math.round(gap - w) : 0}px"${can && can.has(c.id) ? '' : ' disabled'}`)).join('')}</div>`;
   box.innerHTML = two ? row(mine.slice(0, per)) + row(mine.slice(per)) : row(mine);
   box.classList.toggle('two', two);
-  $('kmine').classList.toggle('turn', (turn && !!can.size) || ((st.phase === 'declare' || st.phase === 'bid') && h.turn === 0));
-  $('kme').innerHTML = plate(0) + `<div class="kt">totale ${sign(st.score[0])}</div>`;
-  $('klast').disabled = !h.last || dom;
-  const ask = h.turn === 0 && !ui.moving;
-  $('kact').innerHTML = ask && st.phase === 'bid' ? bidHTML(h)
-    : ask && st.phase === 'declare' ? `<span class="hint">${h.sold ? 'Hai comprato: quale seme comanda?' : h.auction ? 'Nessuno compra: scegli tu il seme' : 'Quale seme comanda?'}</span><div class="ksuits">${K.SUITS.map(s => `<button class="chip alt" data-trump="${s}">${sym(s)}${CardArt.suitName(s)}</button>`).join('')}</div>${K.canSell(st) ? `<span class="hint">Oppure vendi la scelta. Quante prese chiedi?</span><div class="kprice">${[1, 2, 3, 4, 5, 6].map(n => `<button class="chip" data-sell="${n}" aria-label="Vendi a ${n}">${n}</button>`).join('')}</div>` : ''}`
-    : `<span class="hint">${hint(turn, can)}</span>`;
 }
 const prese = n => n === 1 ? '1 presa' : n + ' prese';
 function saleTip({ buyer, price }) {
@@ -334,7 +340,8 @@ $('klast').addEventListener('click', () => {
   App.openPanel(`<h2>Ultima presa</h2><p>${l.winner ? NAMES[l.winner] + ' ha preso' : 'Hai preso tu'}${l.pts ? ', ' + sign(l.pts) + (Math.abs(l.pts) === 1 ? ' punto' : ' punti') : ''}.</p>
     <div class="last klastc">${l.cards.map(t => `<div>${cardHTML(t.card, t.seat === l.winner ? 'played' : '')}<span>${NAMES[t.seat]}</span></div>`).join('')}</div><button class="big" data-act="close">Torna al gioco</button>`, 'king');
 });
-new ResizeObserver(() => { if (st && !ui.moving) render(); }).observe($('king'));
+// schermo girato, o telefono pieghevole aperto e chiuso: la mano si risistema anche a metà di una mossa
+new ResizeObserver(() => { if (!st || $('king').hidden) return; ui.moving ? renderHand() : render(); }).observe($('king'));
 
 window.King = {
   changedRules: () => { const r = App.prefs.kingRules || {}; return Object.keys(K.RULES).some(k => r[k] !== undefined && r[k] !== K.RULES[k]); },
