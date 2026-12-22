@@ -175,6 +175,16 @@ const PIPS = {
   6: [[33, 32], [67, 32], [33, 70], [67, 70], [33, 108], [67, 108]],
   7: [[33, 32], [67, 32], [50, 51], [33, 70], [67, 70], [33, 108], [67, 108]]
 };
+// 8, 9 e 10 numerici: servono solo ai giochi con 52 carte (King)
+const PIPS52 = {
+  8: [[33, 32], [67, 32], [50, 51], [33, 70], [67, 70], [50, 89], [33, 108], [67, 108]],
+  9: [[33, 28], [67, 28], [33, 56], [67, 56], [50, 70], [33, 84], [67, 84], [33, 112], [67, 112]],
+  10: [[33, 28], [67, 28], [50, 42], [33, 56], [67, 56], [33, 84], [67, 84], [50, 98], [33, 112], [67, 112]]
+};
+// Nella Cirulla una carta ha v = 1..10 (8, 9, 10 sono le figure). Nei giochi con 52 carte ha n = 1..13:
+// norm la riporta a v, oppure segnala con big che è un 8, 9 o 10 numerico.
+const norm = c => !c.n ? { s: c.s, v: c.v, big: 0 } : c.n <= 7 ? { s: c.s, v: c.n, big: 0 } : c.n <= 10 ? { s: c.s, v: 0, big: c.n } : { s: c.s, v: c.n - 3, big: 0 };
+const ixOf = c => { const k = norm(c); return k.big ? String(k.big) : D.idx[k.v - 1]; };
 
 // definizioni condivise, inserite una volta nel documento
 const defs = document.createElementNS(NS, 'svg');
@@ -203,16 +213,15 @@ function colOf(c) {
     : D.style === 'r' ? { C: '#b3122a', Q: '#a86a00', F: '#2c3a4d', P: '#16348f' }[c.s]
     : D.ita ? INK : (c.s === 'C' || c.s === 'Q' ? RED : INK);
 }
-function svg(c, matta) {
-  const col = colOf(c);
-  const ix = D.idx[c.v - 1];
-  const idx = `<text x="10" y="19" text-anchor="middle" font-size="16" font-weight="800" font-family="${D.font || 'Rubik,system-ui,sans-serif'}">${ix}</text>${pip(c.s, 10, 28, D.ita ? 12 : 10)}`;
+function svg(c0, matta) {
+  const c = norm(c0), col = colOf(c), ix = ixOf(c0);
+  const idx = `<text x="10" y="19" text-anchor="middle" font-size="16"${ix.length > 1 ? ' textLength="15" lengthAdjust="spacingAndGlyphs"' : ''} font-weight="800" font-family="${D.font || 'Rubik,system-ui,sans-serif'}">${ix}</text>${pip(c.s, 10, 28, D.ita ? 12 : 10)}`;
   let body = '';
   if (c.v === 1) {
     body = D.ita ? `<circle cx="50" cy="70" r="30" fill="none" stroke="${GOLD}" stroke-width="1.5" opacity=".7"/>${pip(c.s, 50, 70, 50)}`
       : `<circle cx="50" cy="70" r="27" fill="none" stroke="${col}" stroke-width="1.2" opacity=".5"/><circle cx="50" cy="70" r="23" fill="none" stroke="${GOLD}" stroke-width="1.5"/>${pip(c.s, 50, 70, 36)}`;
-  } else if (c.v <= 7) {
-    body = PIPS[c.v].map(([x, y]) => pip(c.s, x, y, D.pipSize || (D.ita ? 24 : D.style === 'c' ? 23 : 21), D.flip !== undefined ? D.flip && y > 72 : !D.ita && D.style !== 'c' && y > 72)).join('');
+  } else if (c.big || c.v <= 7) {
+    body = (c.big ? PIPS52[c.big] : PIPS[c.v]).map(([x, y]) => pip(c.s, x, y, (D.pipSize || (D.ita ? 24 : D.style === 'c' ? 23 : 21)) * (c.big > 8 ? .82 : c.big ? .92 : 1), D.flip !== undefined ? D.flip && y > 72 : !D.ita && D.style !== 'c' && y > 72)).join('');
   } else if (D.style) {
     const k = D.bust[c.v - 8];
     const fr = D.figBg !== undefined ? D.figBg : D.style === 'r' ? `<path d="M22 13H78L84 19V121L78 127H22L16 121V19Z" fill="#dfe7f1" stroke="#2c3a4d" stroke-width="1.4"/><path d="M16 96H84" stroke="#9aa8b8" stroke-width="1"/>` : '<ellipse cx="50" cy="66" rx="34" ry="44" fill="#fff" opacity=".55"/>';
@@ -251,18 +260,18 @@ function setDeck(name) {
 }
 setDeck('genovesi');
 const suitName = s => D.names ? D.names[s] : SNAME[D.ita ? 'it' : 'fr'][s];
-const label = c => D.ita || D.names ? `${D.idx[c.v - 1]} di ${suitName(c.s)}` : D.idx[c.v - 1] + SSYM[c.s];
-const cardName = c => `${['Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', ...D.fig][c.v - 1]} di ${suitName(c.s)}`;
+const label = c => D.ita || D.names ? `${ixOf(c)} di ${suitName(c.s)}` : ixOf(c) + SSYM[c.s];
+const cardName = c => `${norm(c).big ? ['Otto', 'Nove', 'Dieci'][c.n - 8] : ['Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', ...D.fig][norm(c).v - 1]} di ${suitName(c.s)}`;
 const figNames = () => D.fig;
 const symId = s => (D.style ? 's' + D.style : D.ita ? 'si' : 'su') + s;
 // carta piccola per le carte scoperte degli avversari: indice e seme ben visibili
 function mini(c) {
   const col = colOf(c), dark = D.style === 'n' || D.style === 's';
   return `<svg viewBox="0 0 40 56" fill="${col}" aria-hidden="true"><rect x=".5" y=".5" width="39" height="55" rx="5" fill="${dark ? '#11131c' : '#fffdf6'}" stroke="#cfc6b0"/>
-    <text x="20" y="21" text-anchor="middle" font-size="17" font-weight="800" font-family="Rubik,system-ui,sans-serif">${D.idx[c.v - 1]}</text>
+    <text x="20" y="21" text-anchor="middle" font-size="17" font-weight="800" font-family="Rubik,system-ui,sans-serif">${ixOf(c)}</text>
     <use href="#${symId(c.s)}" x="8" y="26" width="24" height="24"/></svg>`;
 }
 function addDeck(key, cfg, defsHTML) { DECKS[key] = cfg; if (defsHTML) defs.querySelector('defs').insertAdjacentHTML('beforeend', defsHTML); }
-const short = c => D.ita ? D.idx[c.v - 1] : D.idx[c.v - 1] + SSYM[c.s];
+const short = c => D.ita ? ixOf(c) : ixOf(c) + SSYM[c.s];
 window.CardArt = { svg, mini, back, setDeck, addDeck, symId, label, cardName, suitName, figNames, short, DECKS, deck: () => D, idx: () => D.idx };
 }
