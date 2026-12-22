@@ -112,7 +112,7 @@ const say = t => { $('kinfo').textContent = t; };
 const seatEl = s => s ? $('ktable').querySelector(`[data-seat="${s}"]`) : $('khand');
 const center = r => [r.left + r.width / 2, r.top + r.height / 2];
 const visible = () => !$('king').hidden;
-const paused = () => !visible() || (!$('ov').hidden && App.panelKind() !== 'kend');
+const paused = () => !visible() || Intro.open() || (!$('ov').hidden && App.panelKind() !== 'kend');
 
 // ---------- svolgimento ----------
 async function deal() {
@@ -339,6 +339,6 @@ new ResizeObserver(() => { if (st && !ui.moving) render(); }).observe($('king'))
 window.King = {
   changedRules: () => { const r = App.prefs.kingRules || {}; return Object.keys(K.RULES).some(k => r[k] !== undefined && r[k] !== K.RULES[k]); },
   homeHTML, rulesHTML, houseHTML, statsHTML, levelTip, act, render,
-  hasGame: () => !!st, resume() { render(); step(); }, hide() { clearTimeout(ui.timer); }
+  status: () => st && st.phase !== 'gameOver' ? `In corso, ${st.handNo} di 13` : '', resume() { render(); step(); }, hide() { clearTimeout(ui.timer); }
 };
 }

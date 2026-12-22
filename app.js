@@ -413,7 +413,7 @@ async function animateMove(seat, cardId, optIdx) {
 
 function step() {
   clearTimeout(ui.timer);
-  if (!st || ui.moving || prefs.game !== 'cirulla') return;
+  if (!st || ui.moving || prefs.game !== 'cirulla' || Intro.open()) return;
   if (!$('ov').hidden && ui.panel !== 'end') return;   // con il menu aperto la partita resta in pausa
   if (st.phase === 'handEnd' || st.phase === 'gameOver') { ui.timer = setTimeout(showHandEnd, 700); return; }
   const t = st.hand.turn;
@@ -516,7 +516,7 @@ function homeHTML() {
   const later = saved && (st.level || 'difficile') !== prefs.level ? ' Vale dalla prossima partita.' : '';
   const bgK = prefs.bg || prefs.deck, bgName = prefs.bg ? 'sfondo ' + CardArt.DECKS[prefs.bg].name : 'sfondo del mazzo';
   const king = prefs.game === 'king';
-  const pick = `<div class="games" role="group" aria-label="Scegli il gioco">${[['cirulla', 'Cirulla', '7'], ['king', 'King', '♚\uFE0E']].map(([k, n, i]) => `<button class="${prefs.game === k ? 'on' : ''}" data-game="${k}" aria-pressed="${prefs.game === k}"><i>${i}</i>${n}</button>`).join('')}</div>`;
+  const pick = '<button class="allgames" data-act="intro"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7l7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Tutti i giochi</button>';
   return `<div class="home">${pick}${king ? King.homeHTML() : `<h2>Cirulla</h2><p class="muted">La scopa genovese, con il 15 e l’asso che piglia tutto.</p>
     ${!prefs.tutDone ? `<button class="big gold" data-act="tutorial">Impara a giocare</button>` : ''}
     ${saved ? '<button class="big" data-act="resume">Riprendi la partita</button>' : ''}
@@ -692,6 +692,19 @@ function showGame() {
   document.title = king ? 'King' : 'Cirulla';
   if (king) King.render(); else if (st) render();
 }
+// pagina d'apertura: si sceglie il gioco, poi si entra nel suo menu
+function showIntro() {
+  clearTimeout(ui.timer); King.hide(); closePanel();
+  document.title = 'Cirulla e King';
+  Intro.show({ cirulla: st && st.phase !== 'gameOver' ? `In corso, ${st.score[0]} a ${st.score[1]}` : '', king: King.status() });
+}
+$('intro').addEventListener('click', e => {
+  const b = e.target.closest('[data-enter]');
+  if (!b) return;
+  Sfx.play('card');
+  prefs.game = b.dataset.enter; save();
+  Intro.hide(); showGame(); showHome();
+});
 // quello che serve al King
 window.App = { prefs, save, openPanel, closePanel, showHome, toast, confetti, cycleSound, TROPHY, panelKind: () => ui.panel,
   levelBars: lv => Object.keys(LEVEL_NAME).map(k => sbar(LEVEL_NAME[k], lv[k])).join('') };
@@ -707,7 +720,6 @@ $('panel').addEventListener('click', e => {
   if (!b) return;
   const king = prefs.game === 'king';
   if (b.dataset.king) return King.act(b);
-  if (b.dataset.game) { prefs.game = b.dataset.game; save(); showGame(); return showHome(); }
   if (b.dataset.mode) return newGame(+b.dataset.mode);
   if (b.dataset.matta !== undefined) { prefs.matta = b.dataset.matta; save(); return showSettings(); }
   if (b.dataset.rule) {
@@ -729,6 +741,7 @@ $('panel').addEventListener('click', e => {
     else { b.dataset.sure = 1; b.textContent = 'Tocca di nuovo per confermare'; }
   }
   else if (a === 'tutorial') startTutorial();
+  else if (a === 'intro') showIntro();
   else if (a === 'back') showHome();
   else if (a === 'close') { closePanel(); king ? King.resume() : step(); }
   else if (a === 'resume') { closePanel(); king ? King.resume() : step(); }
@@ -743,13 +756,9 @@ const saved = load();
 if (saved) { if (saved.prefs) prefs = Object.assign(prefs, saved.prefs);
   CardArt.setDeck(prefs.deck); Sfx.setMode(prefs.sound || 'all'); if (saved.st && saved.st.ver === 1) st = saved.st; }
 showGame();
-if (prefs.game === 'king') { if (King.hasGame()) King.resume(); else showHome(); }
-else if (st) {
-  render();
-  if (st.phase === 'play') { setInfo('Partita ripresa'); step(); }
-  else showHandEnd();
-} else showHome();
+if (st && st.phase === 'play') setInfo('Partita ripresa');
 applyBg();
+showIntro();
 showSound();
 
 // ---------- aggiornamenti: se online c'è una versione più nuova, ricarica una volta ----------
