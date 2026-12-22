@@ -341,7 +341,7 @@
     return gain > 0 ? p : 0;
   }
 
-  const api = { MAX_PRICE, canSell, sell, bid, owed, choosePrice, chooseBid, HANDS, SUITS, LEVELS, RULES, TOTAL, rank, isPos, cardPts, trickPts, newGame, startHand, declare, legal, play, winning, chooseMove, chooseTrump, imagine, next };
+  const api = { MAX_PRICE, lockedSuit, canSell, sell, bid, owed, choosePrice, chooseBid, HANDS, SUITS, LEVELS, RULES, TOTAL, rank, isPos, cardPts, trickPts, newGame, startHand, declare, legal, play, winning, chooseMove, chooseTrump, imagine, next };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.King52 = api;
 })(typeof window !== 'undefined' ? window : this);

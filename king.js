@@ -91,8 +91,8 @@ function renderHand() {
   const two = W < 520 && mine.length > 7, per = two ? Math.ceil(mine.length / 2) : mine.length;
   const w = Math.round(Math.min(W * .2, land ? H * .165 : H * .125, 92)), gap = Math.min(w + 6, (W - w - 4) / Math.max(1, per - 1));
   box.style.setProperty('--hw', w + 'px');
-  const row = cs => `<div class="krow">${cs.map((c, i) => cardHTML(c, 'hand' + (can && !can.has(c.id) ? ' no' : '') + (ui.sel === c.id ? ' sel' : ''), 'button',
-    `data-id="${c.id}" style="margin-left:${i ? Math.round(gap - w) : 0}px"${can && can.has(c.id) ? '' : ' disabled'}`)).join('')}</div>`;
+  const row = cs => `<div class="krow">${cs.map((c, i) => cardHTML(c, 'hand' + (can && !can.has(c.id) && hints() ? ' no' : '') + (ui.sel === c.id ? ' sel' : ''), 'button',
+    `data-id="${c.id}" style="margin-left:${i ? Math.round(gap - w) : 0}px"${can && (can.has(c.id) || (!hints() && can.size)) ? '' : ' disabled'}`)).join('')}</div>`;
   box.innerHTML = two ? row(mine.slice(0, per)) + row(mine.slice(per)) : row(mine);
   box.classList.toggle('two', two);
 }
@@ -106,8 +106,18 @@ function bidHTML(h) {
   const m = h.auction.min, who = h.sold ? `${NAMES[h.sold.buyer]} offre ${prese(h.sold.price)}` : `${NAMES[st.dealer]} vende a ${prese(m)}`;
   return `<span class="hint">${who}. ${h.sold ? 'Rilanci?' : 'Compri?'}</span><div class="kbid"><button class="chip alt" data-bid="0">Passo</button>${[m, m + 1, m + 2].filter(n => n <= K.MAX_PRICE).map(n => `<button class="chip" data-bid="${n}">Compro a ${n}</button>`).join('')}</div>`;
 }
+// suggerimenti: carte non giocabili oscurate e frase sotto la mano; si spengono da "Il tuo tavolo"
+const hints = () => App.prefs.kingHints !== false;
+// senza suggerimenti il motivo si dice solo a chi tocca una carta non valida
+function whyNot() {
+  const h = st.hand, sn = CardArt.suitName;
+  if (h.type === 'domino') return 'Questa carta non si può ancora attaccare';
+  if (!h.trick.length) return `Non puoi ancora aprire a ${sn(K.lockedSuit(h))}`;
+  const lead = h.trick[0].card.s;
+  return h.hands[0].some(c => c.s === lead) ? `Devi rispondere a ${sn(lead)}` : 'Questa carta non si scarta alla prima presa';
+}
 function hint(turn, can) {
-  if (!turn) return '';
+  if (!turn || (!hints() && !(st.hand.type === 'domino' && !can.size))) return '';
   const h = st.hand;
   if (h.type === 'domino' && !can.size) return 'Non hai carte da attaccare: passi';
   if (ui.sel) return 'Toccala ancora, o tocca la tavola, per giocarla';
@@ -296,6 +306,12 @@ function statsHTML() {
     <h3>Vittorie per livello</h3>${App.levelBars(S.lv)}
     <button class="big" data-act="back">Indietro</button><button class="tskip" data-king="reset">Azzera le statistiche</button>`;
 }
+// parte del pannello "Il tuo tavolo" che riguarda solo il King
+function settingsHTML() {
+  const on = hints(), b = (x, l) => `<button class="${on === x ? 'on' : ''}" data-king="hints" data-v="${x}">${l}</button>`;
+  return `<h3>Suggerimenti</h3><div class="seg two">${b(true, 'Accesi')}${b(false, 'Spenti')}</div>
+    <p class="muted lvl">${on ? 'Quando tocca a te, le carte che non puoi giocare si scuriscono e sotto la mano leggi cosa fare.' : 'Le carte restano tutte uguali e devi ricordarti tu le regole. Se tocchi una carta non valida, il gioco ti dice perché.'}</p>`;
+}
 function newGame() {
   clearTimeout(ui.timer);
   st = K.newGame({ level: App.prefs.level, rules: App.prefs.kingRules || {} });
@@ -305,6 +321,7 @@ function act(b) {
   const a = b.dataset.king;
   if (a === 'new') newGame();
   else if (a === 'next') { K.startHand(st); save(); App.closePanel(); deal(); }
+  else if (a === 'hints') { App.prefs.kingHints = b.dataset.v === 'true'; App.save(); render(); App.showSettings(); }
   else if (a === 'rule') {
     App.prefs.kingRules = Object.assign({}, App.prefs.kingRules, { [b.dataset.k]: b.dataset.v === 'true' });
     if (st) { st.rules = Object.assign({}, K.RULES, App.prefs.kingRules); save(); }
@@ -320,6 +337,10 @@ function playSel() { const id = ui.sel; if (id && myTurn()) move(0, id); }
 $('khand').addEventListener('click', e => {
   const b = e.target.closest('button.card');
   if (!b || b.disabled || !myTurn()) return;
+  if (!K.legal(st, 0).some(c => c.id === b.dataset.id)) {
+    if (!RM) b.animate([0, -6, 6, -4, 0].map(x => ({ transform: `translateX(${x}px)` })), { duration: 260 });
+    say(whyNot()); return;
+  }
   if (ui.sel === b.dataset.id) return playSel();
   ui.sel = b.dataset.id; Sfx.play('click'); render();
 });
@@ -345,6 +366,7 @@ new ResizeObserver(() => { if (!st || $('king').hidden) return; ui.moving ? rend
 
 window.King = {
   changedRules: () => { const r = App.prefs.kingRules || {}; return Object.keys(K.RULES).some(k => r[k] !== undefined && r[k] !== K.RULES[k]); },
+  settingsHTML, tableNote: () => hints() ? '' : ' · suggerimenti spenti',
   homeHTML, rulesHTML, houseHTML, statsHTML, levelTip, act, render,
   status: () => st && st.phase !== 'gameOver' ? `In corso, ${st.handNo} di 13` : '', resume() { render(); step(); }, hide() { clearTimeout(ui.timer); }
 };
