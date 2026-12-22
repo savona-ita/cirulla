@@ -285,17 +285,17 @@
   }
 
   // Probabilità che il prossimo giocatore spazzi la tavola lasciata così
-  function sweepRisk(st, seat, table, known) {
+  function sweepRisk(st, seat, table, known, peek) {
     if (!table.length) return 0;
     const h = st.hand, nx = (seat + 1) % st.n;
     const S = sum(table), vals = new Set();
     if (S <= 10) vals.add(S);
     if (S < 15 && 15 - S <= 10) vals.add(15 - S);
-    if (!table.some(c => val(c) === 1)) vals.add(1);
+    if (rule(st, 'asso') && !table.some(c => val(c) === 1)) vals.add(1);
     let size = h.hands[nx].length;
     const lastRoundEnd = h.hands.every((x, i) => i === seat ? x.length <= 1 : x.length === 0);
     if (lastRoundEnd) { if (!h.deck.length) return 0; size = 3; }
-    const rev = h.hands[nx].filter(c => h.revealed[c.id]);
+    const rev = peek ? h.hands[nx].filter(c => h.revealed[c.id]) : [];   // le carte scoperte le guarda solo chi sa farlo
     if (rev.some(c => vals.has(val(c)))) return 1;
     const hidden = size - (lastRoundEnd ? 0 : rev.length);
     const pool = newDeck().filter(c => !known.has(c.id));
@@ -313,7 +313,7 @@
     const rev = h.hands[nx].filter(c => h.revealed[c.id]);
     const hidden = Math.max(0, (h.hands[nx].length || 3) - rev.length);
     const pool = newDeck().filter(c => !known.has(c.id)), u = pool.length;
-    const n = table.length, ace = table.some(c => val(c) === 1), all = table.reduce((a, c) => a + cardWorth(c), 0);
+    const n = table.length, ace = !rule(st, 'asso') || table.some(c => val(c) === 1), all = table.reduce((a, c) => a + cardWorth(c), 0);
     const best = new Array(11).fill(0);
     for (let m = 1; m < (1 << n); m++) {
       let sv = 0, w = 0;
@@ -363,11 +363,11 @@
           const rest = h.table.filter(x => !o.ids.includes(x.id));
           score = cardWorth(c) + taken.reduce((a, x) => a + cardWorth(x), 0);
           if (!rest.length && (!last || rule(st, 'ultimaScopa'))) score += L.sweep;
-          score -= L.risk * sweepRisk(st, seat, rest, known);
+          score -= L.risk * sweepRisk(st, seat, rest, known, L.peek);
           if (L.look) score -= L.look * exposure(st, seat, rest, known);
         } else {
           const rest = h.table.concat([c]);
-          score = -0.8 * cardWorth(c) - L.risk * sweepRisk(st, seat, rest, known) - 0.05 * (10 - c.v);
+          score = -0.8 * cardWorth(c) - L.risk * sweepRisk(st, seat, rest, known, L.peek) - 0.05 * (10 - c.v);
           if (L.look) score -= L.look * exposure(st, seat, rest, known);
         }
         score += rnd() * L.noise;

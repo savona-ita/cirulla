@@ -21,9 +21,12 @@ const HOUSES = `<svg class="ihouses" viewBox="0 0 330 200" preserveAspectRatio="
   <path d="M58 60h7V34l4-7l4 7v26h7v18H58z" fill="#e9b98a"/><path d="M69 27v-8M66 22h6" stroke="${INK}" stroke-width="1.5"/>
   ${house(0, 36, 112, '#e8a33d')}${house(36, 34, 128, '#d9694f')}${house(70, 38, 104, '#f2c879')}${house(108, 34, 118, '#e58e73')}${house(142, 36, 92, '#f0b14a')}${house(178, 32, 76, '#cf5b52')}${house(210, 30, 58, '#f4d6a0')}
 </svg>`;
-const LANTERNA = `<svg class="ilanterna" viewBox="0 0 160 420" aria-hidden="true">
+// il fascio di luce è un disegno a parte: così lo muove la scheda grafica, senza ridisegnare la Lanterna a ogni fotogramma
+const BEAM = `<svg class="ilanterna ibeam" viewBox="0 0 160 420" aria-hidden="true">
   <defs><linearGradient id="iBeamL" x1="1" x2="0"><stop offset="0" stop-color="#fff3b8" stop-opacity=".85"/><stop offset="1" stop-color="#fff3b8" stop-opacity="0"/></linearGradient><linearGradient id="iBeam" x1="0" x2="1"><stop offset="0" stop-color="#fff3b8" stop-opacity=".85"/><stop offset="1" stop-color="#fff3b8" stop-opacity="0"/></linearGradient></defs>
-  <g class="ibeam"><path d="M80 47L-300 -10V104Z" fill="url(#iBeamL)"/><path d="M80 47L460 -10V104Z" fill="url(#iBeam)"/></g>
+  <path d="M80 47L-300 -10V104Z" fill="url(#iBeamL)"/><path d="M80 47L460 -10V104Z" fill="url(#iBeam)"/>
+</svg>`;
+const LANTERNA = `<svg class="ilanterna" viewBox="0 0 160 420" aria-hidden="true">
   <path d="M0 420Q8 366 40 356L62 340H112L132 360Q156 372 160 420Z" fill="#4c3149"/><path d="M30 420Q44 384 70 380T132 392L144 420Z" fill="#6b4663"/>
   <path d="M46 346L52 214H108L114 346Z" fill="#f3dcb4"/><path d="M92 214H108L114 346H95Z" fill="#cfa57f"/>
   <path d="M42 214v-12h76v12zM46 202v-8h68v8z" fill="#e2bd8f"/><path d="M42 202h76" stroke="${INK}" stroke-width="2"/>
@@ -47,7 +50,7 @@ const CROWN = `<svg class="icrown" viewBox="0 0 300 250" aria-hidden="true">
   <path d="M150 192l15 13l-15 14l-15-14z" fill="#d11f3a" stroke="#6b3a06" stroke-width="3"/><path d="M150 192l15 13h-30z" fill="#fff" opacity=".35"/>
   <ellipse cx="94" cy="199" rx="11" ry="8" fill="#1f8a5b" stroke="#6b3a06" stroke-width="3"/><ellipse cx="206" cy="199" rx="11" ry="8" fill="#1f8a5b" stroke="#6b3a06" stroke-width="3"/><circle cx="58" cy="191" r="6" fill="#2f6fd0" stroke="#6b3a06" stroke-width="3"/><circle cx="242" cy="191" r="6" fill="#2f6fd0" stroke="#6b3a06" stroke-width="3"/>
   <path d="M36 204Q150 232 264 204L268 226Q150 256 32 226Z" fill="#fff8ea" stroke="#6b3a06" stroke-width="3"/>${[60, 96, 132, 168, 204, 240].map((x, i) => `<path d="M${x} ${[219, 226, 229, 229, 226, 219][i]}l4 10h-8z" fill="${INK}"/>`).join('')}
-  <g class="ispark" fill="#fffbe0"><path d="M70 20l4 12l12 4l-12 4l-4 12l-4-12l-12-4l12-4z"/><path d="M238 8l3 9l9 3l-9 3l-3 9l-3-9l-9-3l9-3z"/><path d="M290 130l3 8l8 3l-8 3l-3 8l-3-8l-8-3l8-3z"/></g>
+</svg><svg class="icrown ispark" viewBox="0 0 300 250" aria-hidden="true"><g fill="#fffbe0"><path d="M70 20l4 12l12 4l-12 4l-4 12l-4-12l-12-4l12-4z"/><path d="M238 8l3 9l9 3l-9 3l-3 9l-3-9l-9-3l9-3z"/><path d="M290 130l3 8l8 3l-8 3l-3 8l-3-8l-8-3l8-3z"/></g>
 </svg>`;
 const curtain = side => `<svg class="icurt ${side}" viewBox="0 0 100 400" preserveAspectRatio="none" aria-hidden="true"><path d="M0 0H100Q96 170 34 250Q62 320 52 400H0Z" fill="#b01a36"/><path d="M18 0Q22 150 8 250V400H0V0ZM52 0Q56 160 22 246L14 250Q42 150 38 0ZM84 0Q82 160 30 248Q66 150 70 0Z" fill="#7a0d26"/><path d="M28 258Q46 320 40 400H26Q30 320 18 262Z" fill="#7a0d26"/><path d="M0 238Q26 260 42 240L38 262Q20 274 0 260Z" fill="#f2b632"/></svg>`;
 
@@ -57,7 +60,7 @@ function poster(k, title, text, state, art, cards) {
 function render(state) {
   box.innerHTML = `<h1 class="ihead">A che gioco giochiamo?</h1><div class="iposters">
     ${poster('cirulla', 'Cirulla', 'La scopa genovese, con il 15 e l’asso che piglia tutto', state.cirulla,
-      `<i class="isun"></i><i class="isea"></i>${HOUSES}${BOAT}${LANTERNA}`, [['F', 1], ['P', 13], ['Q', 7], ['C', 11], ['P', 5]])}
+      `<i class="isun"></i><i class="isea"></i>${HOUSES}${BOAT}${BEAM}${LANTERNA}`, [['F', 1], ['P', 13], ['Q', 7], ['C', 11], ['P', 5]])}
     ${poster('king', 'King', 'Tredici smazzate: prima si evita, poi si prende', state.king,
       `<i class="irays"></i><i class="ifloor"></i>${curtain('l')}${curtain('r')}${CROWN}`, [['P', 12], ['Q', 8], ['C', 13], ['F', 11], ['P', 1]])}</div>`;
 }

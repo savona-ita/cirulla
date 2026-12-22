@@ -23,11 +23,10 @@ const SEATS2 = ['Tu', 'Computer'];
 const SEATS4 = ['Tu', 'Est', 'Compagno', 'Ovest'];
 const seatName = s => (st.n === 4 ? SEATS4 : SEATS2)[s];
 const teamNames = () => st.n === 4 ? ['Noi', 'Loro'] : ['Tu', 'Computer'];
-const red = c => c.s === 'C' || c.s === 'Q';
 const lab = c => CardArt.label(c) + (c.pv ? ` (vale ${CardArt.idx()[c.pv - 1]})` : '');
+const nCards = n => n === 1 ? '1 carta' : n + ' carte', nScope = n => n === 1 ? '1 scopa' : n + ' scope';
 const esc = s => String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
 
-const FULL = ['Asso', 'Due', 'Tre', 'Quattro', 'Cinque', 'Sei', 'Sette', 'Fante', 'Donna', 'Re'];
 function cardHTML(c, cls = '', tag = 'div', attrs = '') {
   const name = CardArt.cardName(c);
   if (cls.includes('mini')) return `<div class="card mini open-mini" aria-label="${name}">${CardArt.mini(c)}</div>`;
@@ -55,7 +54,7 @@ function seatHTML(seat) {
   }
   const minis = cards.map(c => h.revealed[c.id] ? cardHTML(c, 'mini') : backHTML('mini')).join('');
   const t = seat % 2;
-  const stTxt = st.n === 4 ? '' : `<div class="st">${h.piles[t].length} prese · ${h.scope[t]} scope</div>`;
+  const stTxt = st.n === 4 ? '' : `<div class="st">${nCards(h.piles[t].length)} · ${nScope(h.scope[t])}</div>`;
   return `<div class="nm">${seatName(seat)}${seat === st.dealer ? ' <span class="dl" title="Dà le carte">M</span>' : ''}</div><div class="minis">${minis}</div>${stTxt}`;
 }
 
@@ -108,13 +107,14 @@ function render() {
   $('mine').classList.toggle('open', open);
   $('openTag').hidden = !open;
   $('mine').classList.toggle('turn', turn === 0);
-  const t0 = 0;
-  const mySt = [...(st.dealer === 0 ? ['dai tu le carte'] : []), `${h.piles[t0].length} carte prese`, `${h.scope[t0]} scope`];
-  if (h.buone[t0]) mySt.push(`bussate +${h.buone[t0]}`);
-  if (four) mySt.push(`avversari: ${h.piles[1].length} carte, ${h.scope[1]} scope`);
+  const np = h.piles[0].length;
+  const mySt = [...(st.dealer === 0 ? ['dai tu le carte'] : []), np === 1 ? '1 carta presa' : `${np} carte prese`, nScope(h.scope[0])];
+  if (h.buone[0]) mySt.push(`bussate +${h.buone[0]}`);
+  if (four) mySt.push(`avversari: ${nCards(h.piles[1].length)}, ${nScope(h.scope[1])}`);
   $('mineSt').textContent = mySt.join(' · ');
   // azioni
-  let act = myTurn && !ui.moving && E.canKnock(st, 0) ? `<button class="chip knockBtn" data-knock="1">${FIST}Bussa</button>` : '';
+  // con la bussata automatica il pulsante serve solo per una buona distribuita prima di cambiare regola
+  let act = myTurn && !ui.moving && (st.manual !== false || h.pending) && E.canKnock(st, 0) ? `<button class="chip knockBtn" data-knock="1">${FIST}Bussa</button>` : '';
   if (selCard) {
     if (!opts.length) act += `<span class="hint">Niente da prendere: tocca la tavola per calare ${lab(selCard)}</span>`;
     else {
@@ -153,7 +153,7 @@ const tableRO = new ResizeObserver(fitTable);
 tableRO.observe($('table'));
 
 function showLast() {
-  const m = st.hand.lastTake;
+  const m = st && st.hand.lastTake;
   if (!m) return;
   const who = m.seat === 0 ? 'Hai preso' : `${esc(seatName(m.seat))} ha preso`;
   if (m.kind === 'tavola') return openPanel(`<h2>Ultima presa</h2><p>Le quattro carte in tavola all’inizio facevano ${m.sum}: ${m.seat === 0 ? 'le hai prese tu' : esc(seatName(m.seat)) + ' le ha prese'}, perché ${m.seat === 0 ? 'davi' : 'dava'} le carte, e ${m.scope === 2 ? 'sono due scope' : 'è scopa'}.</p>
@@ -193,8 +193,7 @@ function drainEvents() {
   for (const e of st.events) {
     const k = e.kind === 'decino' ? 'il decino' : 'la bàrsega';
     if (e.type === 'persa') toast(`Non hai bussato: ${k} persa (${e.pts} punti)`);
-    else if (e.type === 'buona' && e.seat !== 0) { knockFx(e.seat); toast(`${e.seat === 0 ? 'Hai' : esc(seatName(e.seat)) + ' ha'} ${k} (+${e.pts}): ${e.cards.map(lab).join(' ')}`); }
-    else if (e.type === 'tavola' && false) toast(`In tavola fa ${e.sum}: ${e.seat === 0 ? 'fai' : esc(seatName(e.seat)) + ' fa'} ${e.scope === 2 ? 'due scope' : 'scopa'}`);
+    else if (e.type === 'buona' && e.seat !== 0) { knockFx(e.seat); toast(`${esc(seatName(e.seat))} ha ${k} (+${e.pts}): ${e.cards.map(lab).join(' ')}`); }
     else if (e.type === 'monte') toast('Due assi in tavola: carte a monte e nuova distribuzione');
     else if (e.type === 'deal') toast('Nuove carte');
   }
@@ -240,7 +239,6 @@ function knockFx(seat, el) {
   d.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 260, delay: 1450, fill: 'forwards' }).finished.then(() => d.remove());
 }
 
-// ---------- flusso ----------
 // ---------- animazioni (FLIP: ogni carta scivola dalla posizione vecchia alla nuova) ----------
 const RM = matchMedia('(prefers-reduced-motion: reduce)').matches;
 const pause = ms => new Promise(r => setTimeout(r, RM ? Math.min(ms, 150) : ms));
@@ -342,15 +340,17 @@ async function beginHand() {
       }));
       if (st !== game) return;
     }
-  } finally { $('app').classList.remove('dealing'); if (st === game) { ui.pre = null; ui.moving = false; render(); } }
+  } finally { if (st === game) { $('app').classList.remove('dealing'); ui.pre = null; ui.moving = false; render(); } }
   step();
 }
 
 async function doMove(seat, cardId, optIdx) {
   if (ui.moving) return;
+  const game = st;
   ui.moving = true;
-  try { await animateMove(seat, cardId, optIdx); } finally { ui.moving = false; if (st) render(); }
-  step();
+  // se intanto è iniziata un'altra partita, tavolo e turni sono suoi: qui non si tocca più niente
+  try { await animateMove(seat, cardId, optIdx); } finally { if (st === game) { ui.moving = false; render(); } }
+  if (st === game) step();
 }
 async function animateMove(seat, cardId, optIdx) {
   const game = st, h = st.hand, c = h.hands[seat].find(x => x.id === cardId);
@@ -421,7 +421,8 @@ function step() {
 }
 
 // ---------- pannelli ----------
-function openPanel(html, kind = 'menu') { $('panel').innerHTML = html; $('ov').hidden = false; ui.panel = kind; }
+// con un pannello aperto il computer aspetta: alla chiusura ci pensa step() a riprendere
+function openPanel(html, kind = 'menu') { clearTimeout(ui.timer); $('panel').innerHTML = html; $('ov').hidden = false; ui.panel = kind; }
 function closePanel() { $('ov').hidden = true; ui.panel = null; }
 
 const TROPHY = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M18 6H46V22C46 34 40 40 32 40C24 40 18 34 18 22Z" fill="#f2c14e" stroke="#8a6410" stroke-width="2.5"/><path d="M18 12H8C8 24 14 28 19 28M46 12H56C56 24 50 28 45 28" fill="none" stroke="#8a6410" stroke-width="3"/><path d="M28 40H36V50H28Z" fill="#d9a325"/><path d="M18 50H46V58H18Z" fill="#0d4b31"/><path d="M26 14L30 22" stroke="#fff" stroke-width="3" opacity=".6"/></svg>';
@@ -469,14 +470,13 @@ const pct = (w, p) => p ? Math.round(100 * w / p) + '%' : '–';
 const sbar = (l, [p, w]) => `<div class="sbar"><span>${l}</span><div><i style="width:${p ? 100 * w / p : 0}%"></i></div><em>${p ? `${w} su ${p}` : 'nessuna'}</em></div>`;
 function statsHTML() {
   const S = stats, tile = (n, l) => `<div class="stile"><b>${n}</b><span>${l}</span></div>`;
-  const bar = sbar;
   return `<h2>Statistiche</h2>
     ${S.played ? '' : '<p class="muted">Non hai ancora finito una partita: i numeri si riempiono man mano che giochi.</p>'}
     <div class="stiles">${tile(S.played, 'partite')}${tile(S.won, 'vinte')}${tile(pct(S.won, S.played), 'vittorie')}
     ${tile(S.streak, 'serie attuale')}${tile(S.bestStreak, 'serie migliore')}${tile(S.scope, 'scope fatte')}
     ${tile(S.bussate, 'bussate')}${tile(S.bestHand, 'record in una smazzata')}${tile(S.capotti, 'capotti')}</div>
-    <h3>Vittorie per livello</h3>${Object.keys(LEVEL_NAME).map(k => bar(LEVEL_NAME[k], S.lv[k])).join('')}
-    <h3>Vittorie per modalità</h3>${bar('Contro il computer', S.md[1])}${bar('In coppia', S.md[2])}
+    <h3>Vittorie per livello</h3>${Object.keys(LEVEL_NAME).map(k => sbar(LEVEL_NAME[k], S.lv[k])).join('')}
+    <h3>Vittorie per modalità</h3>${sbar('Contro il computer', S.md[1])}${sbar('In coppia', S.md[2])}
     <button class="big" data-act="back">Indietro</button>
     <button class="tskip" data-act="resetStats">Azzera le statistiche</button>`;
 }
@@ -512,14 +512,14 @@ const ICON = {
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
 };
 function homeHTML() {
-  const saved = st && st.phase !== 'gameOver';
-  const later = saved && (st.level || 'difficile') !== prefs.level ? ' Vale dalla prossima partita.' : '';
+  const over = !!st && st.phase === 'gameOver', saved = st && (!over || st.statHand !== st.handNo); // finita ma col risultato ancora da vedere
+  const later = st && !over && (st.level || 'difficile') !== prefs.level ? ' Vale dalla prossima partita.' : '';
   const bgK = prefs.bg || prefs.deck, bgName = prefs.bg ? 'sfondo ' + CardArt.DECKS[prefs.bg].name : 'sfondo del mazzo';
   const king = prefs.game === 'king';
   const pick = '<button class="allgames" data-act="intro"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7l7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Tutti i giochi</button>';
   return `<div class="home">${pick}${king ? King.homeHTML() : `<h2>Cirulla</h2><p class="muted">La scopa genovese, con il 15 e l’asso che piglia tutto.</p>
     ${!prefs.tutDone ? `<button class="big gold" data-act="tutorial">Impara a giocare</button>` : ''}
-    ${saved ? '<button class="big" data-act="resume">Riprendi la partita</button>' : ''}
+    ${saved ? `<button class="big" data-act="resume">${over ? 'Vedi il risultato' : 'Riprendi la partita'}</button>` : ''}
     <h3>${saved ? 'Oppure inizia una nuova partita' : 'Nuova partita'}</h3>
     <div class="modes">
       <button class="mode" data-mode="1"><span class="ic">♠&#xFE0E;</span><div><b>Tu contro il computer</b><span>Uno contro uno</span></div></button>
@@ -541,7 +541,8 @@ function homeHTML() {
     </div></div>`;
 }
 function settingsHTML() {
-  const m = prefs.matta;
+  const m = prefs.matta, playing = st && st.phase !== 'gameOver';
+  const later = changed => playing && changed ? ' Vale dalla prossima partita.' : '';
   const mOpt = (v, l) => `<button class="${m === v ? 'on' : ''}" data-matta="${v}">${l}</button>`;
   const tOpt = v => `<button class="${prefs.target === v ? 'on' : ''}" data-target="${v}">${v}</button>`;
   return `<h2>Il tuo tavolo</h2>
@@ -550,8 +551,8 @@ function settingsHTML() {
     <h3>Sfondo <small>${prefs.bg ? CardArt.DECKS[prefs.bg].name : 'come il mazzo'}</small></h3>
     <div class="hs" data-hs="bg"><button class="opt bg ${prefs.bg ? '' : 'on'}" data-bgpick=""><span class="sw" data-bg="${prefs.deck}"></span>Come il mazzo</button>${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt bg ${prefs.bg === k ? 'on' : ''}" data-bgpick="${k}"><span class="sw" data-bg="${k}"></span>${d.name}</button>`).join('')}</div>
     ${prefs.game === 'king' ? '' : `<h3>Matta</h3><div class="seg five">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'No')}</div>
-    <p class="muted lvl">Un 7 che vale la carta che ti serve per bussare e per il 15 iniziale.</p>
-    <h3>Punti per vincere</h3><div class="seg">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>`}
+    <p class="muted lvl">Un 7 che vale la carta che ti serve per bussare e per il 15 iniziale.${later((st && st.mattaSuit || '') !== m)}</p>
+    <h3>Punti per vincere</h3><div class="seg">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>${later(st && st.target !== prefs.target) ? '<p class="muted lvl">Vale dalla prossima partita.</p>' : ''}`}
     <button class="big" data-act="back">Fatto</button>`;
 }
 function houseHTML() {
@@ -585,6 +586,7 @@ function ruleRow(k, title, opts, tips) {
 function applyRules() {
   const r = rules();
   if (prefs.rules && Object.keys(RULE_DEF()).every(k => r[k] === RULE_DEF()[k])) prefs.rules = null;
+  ui.pick = [];
   if (st) { st.rules = engineRules(); st.manual = r.bussa !== 'auto'; }
   save();
 }
@@ -614,7 +616,7 @@ function startTutorial() {
 function newGame(mode) {
   prefs.mode = mode;
   st = E.newGame({ mode, mattaSuit: prefs.matta || null, target: prefs.target, manual: rules().bussa !== 'auto', level: prefs.level, rules: engineRules() });
-  ui.sel = null; ui.anim = null; ui.celebrated = false;
+  ui.sel = null; ui.pick = []; ui.anim = null; ui.pre = null; ui.celebrated = false;
   setInfo(st.hand.turn === 0 ? 'Inizi tu' : `Inizia ${esc(seatName(st.hand.turn))}`);
   closePanel(); save(); beginHand();
 }
@@ -641,10 +643,8 @@ $('actions').addEventListener('click', e => {
         { transform: 'perspective(600px) rotateY(-90deg)', offset: .46 }, { transform: 'perspective(600px) rotateY(0)' }],
         { duration: 520, delay: 1300 + i * 110, easing: 'ease-in-out' }));
     }
-    if (r) { stats.bussate++; stats.bussPts += r.pts; saveStats(); }
-    if (r) toast(`Bussi: ${r.kind === 'decino' ? 'decino' : 'bàrsega'}, +${r.pts} punti`);
-    else toast('Con queste carte non c’è niente da bussare');
-    st.events = []; save(); render();
+    if (r) { stats.bussate++; stats.bussPts += r.pts; saveStats(); toast(`Bussi: ${r.kind === 'decino' ? 'decino' : 'bàrsega'}, +${r.pts} punti`); }
+    else { toast('Con queste carte non c’è niente da bussare'); save(); render(); }
     return;
   }
   if (!e.target.closest('[data-go]') || !ui.sel) return;
@@ -658,7 +658,7 @@ function playPick() {
 }
 $('table').addEventListener('click', e => {
   const h = st && st.hand;
-  if (!h || ui.anim || st.phase !== 'play' || h.turn !== 0 || !ui.sel) return;
+  if (!h || ui.anim || ui.moving || st.phase !== 'play' || h.turn !== 0 || !ui.sel) return;
   const c = h.hands[0].find(x => x.id === ui.sel);
   const opts = E.options(st, c);
   if (!opts.length) return doMove(0, ui.sel, 0);       // calare in tavola
@@ -743,8 +743,7 @@ $('panel').addEventListener('click', e => {
   else if (a === 'tutorial') startTutorial();
   else if (a === 'intro') showIntro();
   else if (a === 'back') showHome();
-  else if (a === 'close') { closePanel(); king ? King.resume() : step(); }
-  else if (a === 'resume') { closePanel(); king ? King.resume() : step(); }
+  else if (a === 'close' || a === 'resume') { closePanel(); king ? King.resume() : step(); }
   else if (a === 'next') { E.startHand(st); setInfo(`Smazzata ${st.handNo}: dà le carte ${esc(seatName(st.dealer))}`); closePanel(); save(); beginHand(); }
   else if (a === 'again') newGame(st.mode);
   else if (a === 'home') showHome();
