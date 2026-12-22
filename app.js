@@ -536,7 +536,7 @@ function homeHTML() {
     <div class="tools${king ? ' three' : ''}">
       ${king ? '' : `<button data-act="tutorial">${ICON.learn}Tutorial</button>`}
       <button data-act="rules">${ICON.rules}Come si gioca</button>
-      <button data-act="house">${ICON.house}Regole della casa${(king ? (prefs.kingRules || {}).primaMano : prefs.rules) ? '<i class="dot"></i>' : ''}</button>
+      <button data-act="house">${ICON.house}Regole della casa${(king ? King.changedRules() : prefs.rules) ? '<i class="dot"></i>' : ''}</button>
       <button data-act="stats">${ICON.stats}Statistiche</button>
     </div></div>`;
 }

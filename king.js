@@ -11,7 +11,7 @@ const NAMES = ['Tu', 'Est', 'Nord', 'Ovest'];
 const sign = n => n > 0 ? '+' + n : n < 0 ? '−' + -n : '0';
 const ui = { sel: null, show: null, moving: false, timer: null };
 let st = null;
-try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.ver === 1) st = x; } catch (e) {}
+try { const x = JSON.parse(localStorage.getItem(KEY)); if (x && x.ver === 1) { st = x; if (st.rules.asta === undefined) st.rules.asta = true; } } catch (e) {}
 const save = () => { try { localStorage.setItem(KEY, JSON.stringify(st)); } catch (e) {} };
 const blank = () => ({ played: 0, won: 0, places: 0, best: null, streak: 0, bestStreak: 0, lv: { facile: [0, 0], normale: [0, 0], difficile: [0, 0] } });
 let stats = blank();
@@ -45,7 +45,9 @@ function plate(s) {
   const h = st.hand, turn = !ui.show && st.phase !== 'handEnd' && h.turn === s;
   const n = h.hands[s].length;
   const sub = h.type === 'domino' ? `${n} ${n === 1 ? 'carta' : 'carte'}` : `${h.tricks[s]} ${h.tricks[s] === 1 ? 'presa' : 'prese'}`;
-  const p = h.type !== 'domino' && h.pts[s] ? ` <b class="${h.pts[s] < 0 ? 'neg' : 'pos'}">${sign(h.pts[s])}</b>` : '';
+  // con la dichiarazione venduta, le prime prese di chi ha comprato vanno subito al mazziere
+  const o = h.sold && st.phase === 'play' ? K.owed(h) : 0, v = h.pts[s] + (o && s === st.dealer ? o : o && s === h.sold.buyer ? -o : 0);
+  const p = h.type !== 'domino' && v ? ` <b class="${v < 0 ? 'neg' : 'pos'}">${sign(v)}</b>` : '';
   return `<div class="kplate p${s}${turn ? ' turn' : ''}" data-seat="${s}"><div class="nm">${NAMES[s]}${s === st.dealer ? ' <span class="dl" title="Dà le carte">M</span>' : ''}</div>
     <div class="st">${sub}${p}</div>${s ? `<div class="kt">${sign(st.score[s])}</div>` : ''}</div>`;
 }
@@ -58,7 +60,7 @@ function render() {
   const h = st.hand, [name, tip] = info(h.type, h.trump), dom = h.type === 'domino';
   $('kno').innerHTML = `<small>smazzata</small>${st.handNo}/13`;
   $('kname').innerHTML = `<b>${name}</b>${h.trump ? sym(h.trump) : ''}`;
-  $('ktip').textContent = tip;
+  $('ktip').textContent = h.sold && st.phase !== 'bid' ? saleTip(h.sold) : tip;
   $('ktable').className = dom ? 'dom' : '';
   let mid;
   if (dom) {
@@ -80,12 +82,23 @@ function render() {
     `data-id="${c.id}" style="margin-left:${i ? Math.round(gap - w) : 0}px"${can && can.has(c.id) ? '' : ' disabled'}`)).join('')}</div>`;
   box.innerHTML = two ? row(mine.slice(0, per)) + row(mine.slice(per)) : row(mine);
   box.classList.toggle('two', two);
-  $('kmine').classList.toggle('turn', (turn && !!can.size) || (st.phase === 'declare' && h.turn === 0));
+  $('kmine').classList.toggle('turn', (turn && !!can.size) || ((st.phase === 'declare' || st.phase === 'bid') && h.turn === 0));
   $('kme').innerHTML = plate(0) + `<div class="kt">totale ${sign(st.score[0])}</div>`;
   $('klast').disabled = !h.last || dom;
-  $('kact').innerHTML = st.phase === 'declare' && h.turn === 0 && !ui.moving
-    ? `<span class="hint">Quale seme comanda?</span><div class="ksuits">${K.SUITS.map(s => `<button class="chip alt" data-trump="${s}">${sym(s)}${CardArt.suitName(s)}</button>`).join('')}</div>`
+  const ask = h.turn === 0 && !ui.moving;
+  $('kact').innerHTML = ask && st.phase === 'bid' ? bidHTML(h)
+    : ask && st.phase === 'declare' ? `<span class="hint">${h.sold ? 'Hai comprato: quale seme comanda?' : h.auction ? 'Nessuno compra: scegli tu il seme' : 'Quale seme comanda?'}</span><div class="ksuits">${K.SUITS.map(s => `<button class="chip alt" data-trump="${s}">${sym(s)}${CardArt.suitName(s)}</button>`).join('')}</div>${K.canSell(st) ? `<span class="hint">Oppure vendi la scelta. Quante prese chiedi?</span><div class="kprice">${[1, 2, 3, 4, 5, 6].map(n => `<button class="chip" data-sell="${n}" aria-label="Vendi a ${n}">${n}</button>`).join('')}</div>` : ''}`
     : `<span class="hint">${hint(turn, can)}</span>`;
+}
+const prese = n => n === 1 ? '1 presa' : n + ' prese';
+function saleTip({ buyer, price }) {
+  const d = st.dealer;
+  return buyer === 0 ? `Hai comprato a ${price}: ${price === 1 ? 'la tua prima presa va' : `le tue prime ${price} prese vanno`} a ${NAMES[d]}, ogni presa mancante ti costa 2 punti.`
+    : `${NAMES[buyer]} ha comprato a ${price}: ${price === 1 ? 'la sua prima presa va' : `le sue prime ${price} prese vanno`} a ${d ? NAMES[d] : 'te'}, ogni presa mancante costa 2 punti.`;
+}
+function bidHTML(h) {
+  const m = h.auction.min, who = h.sold ? `${NAMES[h.sold.buyer]} offre ${prese(h.sold.price)}` : `${NAMES[st.dealer]} vende a ${prese(m)}`;
+  return `<span class="hint">${who}. ${h.sold ? 'Rilanci?' : 'Compri?'}</span><div class="kbid"><button class="chip alt" data-bid="0">Passo</button>${[m, m + 1, m + 2].filter(n => n <= K.MAX_PRICE).map(n => `<button class="chip" data-bid="${n}">Compro a ${n}</button>`).join('')}</div>`;
 }
 function hint(turn, can) {
   if (!turn) return '';
@@ -166,11 +179,31 @@ function step() {
   if (!st || ui.moving || paused()) return;
   const h = st.hand, t = h.turn, wait = (f, ms) => { ui.timer = setTimeout(() => { if (!paused() && !ui.moving) f(); }, ms); };
   if (st.phase === 'handEnd' || st.phase === 'gameOver') return wait(showEnd, 500);
-  if (st.phase === 'declare') { if (t) { say(`${NAMES[t]} sceglie il seme che comanda`); wait(() => trump(K.chooseTrump(st, t, st.level)), 1100); } return; }
+  if (st.phase === 'declare') {
+    if (!t) return;
+    if (!K.canSell(st)) { say(h.sold ? `${NAMES[t]} compra a ${h.sold.price} e sceglie il seme` : `${NAMES[t]} sceglie il seme che comanda`); return wait(() => trump(K.chooseTrump(st, t, st.level)), 1300); }
+    say(`${NAMES[t]} guarda le sue carte`);
+    return wait(() => { const p = K.choosePrice(st, t, st.level); p ? sell(p) : trump(K.chooseTrump(st, t, st.level)); }, 1100);
+  }
+  if (st.phase === 'bid') { if (t) wait(() => offer(t, K.chooseBid(st, t, st.level)), 1000); return; }
   if (t) return wait(() => move(t, K.chooseMove(st, t, st.level)), h.type === 'domino' ? 420 : 380);
   const can = K.legal(st, 0);
   if (!can.length) return wait(() => move(0, null), 1100);
   if (h.hands[0].length === 1 && h.type !== 'domino') return wait(() => move(0, can[0].id), 450); // ultima carta: va da sé
+}
+function sell(price) {
+  if (!K.sell(st, price)) return;
+  Sfx.play('knock'); save(); render();
+  const t = st.dealer;
+  say(`${t ? NAMES[t] + ' vende' : 'Vendi'} la scelta a ${prese(price)}`);
+  banner(`${t ? NAMES[t] + ' vende' : 'Vendi'} a ${price}`);
+  step();
+}
+function offer(seat, price) {
+  if (!K.bid(st, seat, price)) return;
+  Sfx.play(price ? 'knock' : 'click'); save(); render();
+  say(price ? `${seat ? NAMES[seat] + ' compra' : 'Compri'} a ${prese(price)}` : `${seat ? NAMES[seat] + ' passa' : 'Passi'}`);
+  step();
 }
 function trump(s) {
   const t = st.hand.turn;
@@ -209,7 +242,9 @@ function showEnd() {
     }
   } else {
     const [n, tip] = info(K.HANDS[st.handNo]);
+    const x = r.sold, nm = i => i ? NAMES[i] : 'te';
     head = `<h2>${info(r.type, r.trump)[0]}</h2><p class="muted">Smazzata ${st.handNo} di 13</p>
+      ${x ? `<p>${x.buyer ? NAMES[x.buyer] + ' ha' : 'Hai'} comprato da ${nm(r.dealer)} a ${x.price} e ${x.buyer ? 'ha' : 'hai'} fatto ${prese(x.made)}${x.made < x.price ? `: ne ${x.price - x.made === 1 ? 'manca 1' : 'mancano ' + (x.price - x.made)}, a 2 punti ${x.price - x.made === 1 ? '' : 'l’una'}`.trimEnd() : ''}.</p>` : ''}
       <table><thead><tr><th></th><th>Smazzata</th><th>Totale</th></tr></thead><tbody>${NAMES.map((x, i) => `<tr><td>${x}</td><td class="${r.pts[i] < 0 ? 'kn' : 'p'}">${sign(r.pts[i])}</td><td><b>${sign(st.score[i])}</b></td></tr>`).join('')}</tbody></table>
       <div class="knext"><span>Adesso</span><b>${n}</b><p>${tip}</p></div>`;
     foot = '<button class="big" data-king="next">Gioca</button>';
@@ -232,14 +267,17 @@ function rulesHTML() {
     <p>La partita è fatta di tredici smazzate, sempre in quest’ordine. Le prime sette fanno perdere punti, l’ottava è il domino, le ultime cinque li fanno guadagnare. Alla fine la somma dei quattro punteggi fa sempre zero.</p>
     <table class="ksheet"><tbody>${K.HANDS.filter((t, i, a) => a.indexOf(t) === i).map(t => { const [n, tip] = info(t); return `<tr><td><b>${n}</b>${t === 'dich' ? ' (quattro, una per mazziere)' : ''}<br>${tip}</td></tr>`; }).join('')}</tbody></table>
     <p>Quando contano i ${sn('C')}, il ${R} di ${sn('C')} o l’8 di ${sn('Q')}, non si può aprire con quel seme finché qualcuno non lo ha scartato, a meno di avere solo quello. Lo stesso vale per il seme che comanda nelle dichiarazioni. Nella smazzata senza ${sn('C')} non si scartano ${sn('C')} alla prima presa.</p>
+    <p>Nelle dichiarazioni il mazziere può vendere la scelta del seme, chiedendo un certo numero di prese. Gli altri, a partire dalla sua destra, comprano a quel prezzo, rilanciano o passano; chi passa esce dall’asta. Chi offre di più sceglie il seme e le sue prime prese, fino al prezzo, valgono per il mazziere. Per ogni presa che manca paga al mazziere 2 punti. Se nessuno compra, sceglie il mazziere. Apre sempre chi sta alla destra del mazziere.</p>
     <p>Nel domino comincia chi ha il 7 di ${sn('Q')}. Si mettono gli altri 7 o si continua una scala dello stesso seme, in su fino al ${R} e in giù fino all’asso. Chi può giocare deve farlo, altrimenti passa. Il primo che finisce prende un punto per ogni carta rimasta in mano agli altri.</p>
     <p>Quando tutte le carte che contano sono cadute, la smazzata si chiude subito.</p>
     </div><button class="big" data-act="back">Indietro</button>`;
 }
 function houseHTML() {
-  const v = !!(App.prefs.kingRules || {}).primaMano, [F, D, R] = CardArt.figNames();
-  const b = (x, l) => `<button class="${v === x ? 'on' : ''}" data-king="rule" data-v="${x}">${l}</button>`;
-  return `<h2>Regole della casa</h2><p class="muted">Vale subito, anche nella partita in corso.</p>
+  const R0 = Object.assign({}, K.RULES, App.prefs.kingRules), v = R0.primaMano, [F, D, R] = CardArt.figNames();
+  const b = (x, l, k = 'primaMano') => `<button class="${R0[k] === x ? 'on' : ''}" data-king="rule" data-k="${k}" data-v="${x}">${l}</button>`;
+  return `<h2>Regole della casa</h2><p class="muted">Valgono subito, anche nella partita in corso.</p>
+    <h3>Dichiarazioni</h3><div class="seg two">${b(true, 'Con l’asta', 'asta')}${b(false, 'Senza asta', 'asta')}</div>
+    <p class="muted lvl">${R0.asta ? 'Il mazziere può vendere la scelta del seme in cambio di prese.' : 'Il seme lo sceglie sempre il mazziere.'}</p>
     <h3>${R}, ${F} e ${D} alla prima presa</h3><div class="seg two">${b(false, 'Si scartano')}${b(true, 'Non si scartano')}</div>
     <p class="muted lvl">${v ? `Nelle prime due smazzate, alla prima presa, chi non ha il seme non può liberarsi delle figure che costano, se ha altro.` : 'Chi non ha il seme di apertura può liberarsi subito delle figure che costano.'}</p>
     <button class="big" data-act="back">Fatto</button>`;
@@ -262,7 +300,7 @@ function act(b) {
   if (a === 'new') newGame();
   else if (a === 'next') { K.startHand(st); save(); App.closePanel(); deal(); }
   else if (a === 'rule') {
-    App.prefs.kingRules = { primaMano: b.dataset.v === 'true' };
+    App.prefs.kingRules = Object.assign({}, App.prefs.kingRules, { [b.dataset.k]: b.dataset.v === 'true' });
     if (st) { st.rules = Object.assign({}, K.RULES, App.prefs.kingRules); save(); }
     App.save(); render(); App.openPanel(houseHTML(), 'king');
   } else if (a === 'reset') {
@@ -280,7 +318,13 @@ $('khand').addEventListener('click', e => {
   ui.sel = b.dataset.id; Sfx.play('click'); render();
 });
 $('ktable').addEventListener('click', playSel);
-$('kact').addEventListener('click', e => { const b = e.target.closest('[data-trump]'); if (b && st.hand.turn === 0) trump(b.dataset.trump); });
+$('kact').addEventListener('click', e => {
+  const b = e.target.closest('button');
+  if (!b || ui.moving || st.hand.turn !== 0) return;
+  if (b.dataset.trump) trump(b.dataset.trump);
+  else if (b.dataset.sell) sell(+b.dataset.sell);
+  else if (b.dataset.bid) offer(0, +b.dataset.bid);
+});
 $('kmenu').addEventListener('click', () => { clearTimeout(ui.timer); App.showHome(); });
 $('ksound').addEventListener('click', () => App.cycleSound());
 $('kpts').addEventListener('click', () => { if (st) { clearTimeout(ui.timer); showSheet(); } });
@@ -293,6 +337,7 @@ $('klast').addEventListener('click', () => {
 new ResizeObserver(() => { if (st && !ui.moving) render(); }).observe($('king'));
 
 window.King = {
+  changedRules: () => { const r = App.prefs.kingRules || {}; return Object.keys(K.RULES).some(k => r[k] !== undefined && r[k] !== K.RULES[k]); },
   homeHTML, rulesHTML, houseHTML, statsHTML, levelTip, act, render,
   hasGame: () => !!st, resume() { render(); step(); }, hide() { clearTimeout(ui.timer); }
 };

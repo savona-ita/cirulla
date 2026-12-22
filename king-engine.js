@@ -8,7 +8,11 @@
   // le 13 smazzate, nell'ordine
   const HANDS = ['kj', 'q', 'q8', 'kh', 'cuori', 'ultime', 'prese', 'domino', 'dich', 'dich', 'dich', 'dich', 'sa'];
   const LEVELS = ['facile', 'normale', 'difficile'];
-  const RULES = { primaMano: false };     // vero: Re, Fanti e Donne non si scartano nella prima presa delle loro smazzate
+  const RULES = {
+    primaMano: false,  // vero: Re, Fanti e Donne non si scartano nella prima presa delle loro smazzate
+    asta: true         // vero: nelle dichiarazioni il mazziere può vendere la scelta del seme
+  };
+  const MAX_PRICE = 9;
   const rank = c => c.n === 1 ? 14 : c.n; // nelle prese l'asso è la carta più alta
   const next = s => (s + 1) % 4;
   const zeros = () => [0, 0, 0, 0];
@@ -60,7 +64,8 @@
     const type = HANDS[st.handNo - 1], deck = shuffle(newDeck(), rnd);
     const hands = [0, 1, 2, 3].map(i => deck.slice(i * 13, i * 13 + 13));
     st.hand = { type, trump: null, hands, turn: next(st.dealer), trick: [], no: 0, tricks: zeros(), pts: zeros(), broken: false,
-      seen: 0, lacks: [{}, {}, {}, {}], rows: { C: null, Q: null, F: null, P: null }, last: null, passed: null };
+      seen: 0, lacks: [{}, {}, {}, {}], rows: { C: null, Q: null, F: null, P: null }, last: null, passed: null,
+      auction: null, sold: null };
     st.phase = 'play';
     if (type === 'domino') st.hand.turn = hands.findIndex(h => h.some(c => c.id === 'Q7'));
     if (type === 'dich') { st.phase = 'declare'; st.hand.turn = st.dealer; }
@@ -70,6 +75,36 @@
     if (st.phase !== 'declare' || !SUITS.includes(suit)) return false;
     st.hand.trump = suit; st.hand.turn = next(st.dealer); st.phase = 'play';
     return true;
+  }
+
+  // ---------- asta: il mazziere chiede un prezzo in prese, gli altri comprano o rilanciano a turno ----------
+  const canSell = st => st.phase === 'declare' && !!st.rules.asta && !st.hand.auction && st.hand.turn === st.dealer;
+  function sell(st, price) {
+    if (!canSell(st) || !(price >= 1 && price <= MAX_PRICE)) return false;
+    const out = [false, false, false, false]; out[st.dealer] = true;
+    st.hand.auction = { min: price, best: null, out }; // min = offerta più bassa ancora valida
+    st.phase = 'bid'; st.hand.turn = next(st.dealer);
+    return true;
+  }
+  // offerta di chi è di turno: 0 = passo, e chi passa esce dall'asta
+  function bid(st, seat, price) {
+    const h = st.hand, a = h.auction;
+    if (st.phase !== 'bid' || h.turn !== seat) return false;
+    if (price) {
+      if (price < a.min || price > MAX_PRICE) return false;
+      a.best = seat; a.min = price + 1; h.sold = { buyer: seat, price };
+    } else a.out[seat] = true;
+    let t = next(seat);
+    while (t !== seat && (a.out[t] || t === a.best)) t = next(t);
+    if (t === seat || a.min > MAX_PRICE) { st.phase = 'declare'; h.turn = h.sold ? h.sold.buyer : st.dealer; } // chiusa: sceglie chi ha comprato, o il mazziere
+    else h.turn = t;
+    return true;
+  }
+  // punti che il compratore deve al mazziere: le sue prime prese fino al prezzo e, a fine smazzata, 2 per ogni presa mancante
+  function owed(h, final) {
+    if (!h.sold) return 0;
+    const made = h.tricks[h.sold.buyer], p = h.sold.price;
+    return Math.min(made, p) + (final ? 2 * Math.max(0, p - made) : 0);
   }
 
   // seme con cui non si può uscire finché qualcuno non lo ha scartato
@@ -154,9 +189,10 @@
   function finish(st) {
     const h = st.hand;
     st.phase = 'handEnd';
+    if (h.sold) { const o = owed(h, true); h.pts[h.sold.buyer] -= o; h.pts[st.dealer] += o; }
     if (st.sim) return;
     h.pts.forEach((p, i) => { st.score[i] += p; });
-    st.history.push({ type: h.type, trump: h.trump, dealer: st.dealer, pts: h.pts.slice() });
+    st.history.push({ type: h.type, trump: h.trump, dealer: st.dealer, pts: h.pts.slice(), sold: h.sold && Object.assign({ made: h.tricks[h.sold.buyer] }, h.sold) });
     if (st.handNo === HANDS.length) {
       st.phase = 'gameOver';
       const m = Math.max(...st.score);
@@ -232,7 +268,7 @@
     const h = st.hand, rows = {};
     for (const s of SUITS) rows[s] = h.rows[s] && h.rows[s].slice();
     return { sim: true, rules: st.rules, dealer: st.dealer, phase: st.phase, hand: { type: h.type, trump: h.trump, hands: hands.map(x => x.slice()), turn: h.turn,
-      trick: h.trick.slice(), no: h.no, tricks: h.tricks.slice(), pts: h.pts.slice(), broken: h.broken, seen: h.seen, lacks: [{}, {}, {}, {}], rows } };
+      trick: h.trick.slice(), no: h.no, tricks: h.tricks.slice(), pts: h.pts.slice(), broken: h.broken, seen: h.seen, lacks: [{}, {}, {}, {}], rows, sold: h.sold, auction: h.auction } };
   }
   function rollout(s) {
     while (s.phase === 'play') { const t = s.hand.turn, c = instinct(s, t); play(s, t, c && c.id); }
@@ -258,11 +294,54 @@
   }
   function chooseTrump(st, seat, level, o = {}) {
     if (level === 'difficile') return ponder(st, seat, SUITS, (s, x) => declare(s, x), o);
-    const mine = st.hand.hands[seat];
+    return bestSuit(st.hand.hands[seat]);
+  }
+  function bestSuit(mine) {
     return SUITS.map(s => [s, mine.filter(c => c.s === s).reduce((k, c) => k + 3 + Math.max(0, rank(c) - 9) * .6, 0)]).sort((a, b) => b[1] - a[1])[0][0];
   }
 
-  const api = { HANDS, SUITS, LEVELS, RULES, TOTAL, rank, isPos, cardPts, trickPts, newGame, startHand, declare, legal, play, winning, chooseMove, chooseTrump, imagine, next };
+  // smazzata immaginata: chi dichiara sceglie il suo seme migliore, senza vendita; restituisce le prese di ciascuno
+  function tricksIf(st, hands, who) {
+    const s = copy(st, hands);
+    s.phase = 'declare'; s.hand.sold = null; declare(s, bestSuit(hands[who])); rollout(s);
+    return s.hand.tricks;
+  }
+  const net = (made, p) => made - Math.min(made, p) - 2 * Math.max(0, p - made); // quanto resta a chi compra
+  const deals = (st, seat, o) => {
+    const rnd = o.rnd || Math.random, end = Date.now() + (o.ms || 220), out = [];
+    for (let k = 0; k < (o.samples || 40) && (k < 8 || Date.now() < end); k++) out.push(imagine(st, seat, rnd));
+    return out;
+  };
+  // quanto chiede il mazziere; 0 = tiene per sé la dichiarazione
+  function choosePrice(st, seat, level, o = {}) {
+    const rnd = o.rnd || Math.random;
+    if (level === 'facile' && rnd() < .4) return rnd() < .5 ? 0 : 1 + Math.floor(rnd() * 3);
+    const runs = deals(st, seat, o).map(h => ({ keep: tricksIf(st, h, seat), by: [1, 2, 3].map(k => { const j = (seat + k) % 4; return [j, tricksIf(st, h, j)]; }) }));
+    const keep = runs.reduce((k, r) => k + r.keep[seat], 0) / runs.length;
+    let best = 0, top = keep + .3;
+    for (let p = 1; p <= MAX_PRICE; p++) {
+      let v = 0;
+      for (const r of runs) {
+        const buyer = r.by.filter(([j, t]) => net(t[j], p) > r.keep[j]).sort((a, b) => b[1][b[0]] - a[1][a[0]])[0];
+        v += buyer ? buyer[1][seat] + p : r.keep[seat];
+      }
+      v /= runs.length;
+      if (v > top) { top = v; best = p; }
+    }
+    return best;
+  }
+  // offerta del computer: compra al prezzo minimo se gli conviene rispetto a lasciare la scelta a un altro
+  function chooseBid(st, seat, level, o = {}) {
+    const rnd = o.rnd || Math.random, p = st.hand.auction.min;
+    const rival = st.hand.sold ? st.hand.sold.buyer : st.dealer;
+    let buy = 0, pass = 0;
+    const list = deals(st, seat, o);
+    for (const h of list) { buy += net(tricksIf(st, h, seat)[seat], p); pass += tricksIf(st, h, rival)[seat]; }
+    const gain = (buy - pass) / list.length + (level === 'facile' ? rnd() * 4 - 2 : 0);
+    return gain > 0 ? p : 0;
+  }
+
+  const api = { MAX_PRICE, canSell, sell, bid, owed, choosePrice, chooseBid, HANDS, SUITS, LEVELS, RULES, TOTAL, rank, isPos, cardPts, trickPts, newGame, startHand, declare, legal, play, winning, chooseMove, chooseTrump, imagine, next };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.King52 = api;
 })(typeof window !== 'undefined' ? window : this);
