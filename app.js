@@ -3,7 +3,10 @@ const E = window.Cirulla;
 const $ = id => document.getElementById(id);
 const KEY = 'cirulla-v1';
 let st = null;                 // stato della partita (JSON puro)
-let prefs = { mode: 1, matta: 'C', target: 51, deck: 'genovesi', sound: 'all', level: 'normale', bg: '' };
+let prefs = { mode: 1, matta: 'C', target: 51, deck: 'genovesi', sound: 'all', level: 'normale', bg: '', rules: null };
+const RULE_DEF = () => ({ presa: 'uguale', asso: true, ultimaScopa: false, capotto: true, bussa: 'manuale' });
+const rules = () => Object.assign(RULE_DEF(), prefs.rules || {});
+const engineRules = () => { const r = rules(); return { presa: r.presa, asso: r.asso, ultimaScopa: r.ultimaScopa, capotto: r.capotto }; };
 // sfondo: quello del mazzo, a meno che il giocatore ne abbia scelto un altro
 function applyBg() { document.documentElement.dataset.bg = CardArt.DECKS[prefs.bg] ? prefs.bg : (CardArt.DECKS[prefs.deck] ? prefs.deck : 'genovesi'); }
 // ---------- statistiche (salvate a parte, sopravvivono alle nuove partite) ----------
@@ -519,7 +522,7 @@ function homeHTML() {
     <p class="muted lvl">${LEVEL_TIP[prefs.level]}${later}</p>
     <button class="table-card" data-act="settings" data-bg="${bgK}">
       ${deckPreview(prefs.deck)}
-      <span class="tc-txt"><b>${CardArt.DECKS[prefs.deck].name}</b><span>${bgName} · Matta ${prefs.matta ? CardArt.label({ s: prefs.matta, v: 7 }) : 'nessuna'} · a ${prefs.target} punti</span></span>
+      <span class="tc-txt"><b>${CardArt.DECKS[prefs.deck].name}</b><span>${bgName} · Matta ${prefs.matta ? CardArt.label({ s: prefs.matta, v: 7 }) : 'nessuna'} · a ${prefs.target} punti${prefs.rules ? ' · regole della casa' : ''}</span></span>
       <span class="tc-go">${ICON.gear}Cambia</span>
     </button>
     <div class="tools">
@@ -540,7 +543,31 @@ function settingsHTML() {
     <h3>Matta</h3><div class="seg five">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'No')}</div>
     <p class="muted lvl">Un 7 che vale la carta che ti serve per bussare e per il 15 iniziale.</p>
     <h3>Punti per vincere</h3><div class="seg">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>
+    <h2 class="sub">Regole della casa</h2>
+    <p class="muted">Ogni tavolo ha le sue usanze: scegli come giocate voi. Valgono subito, anche nella partita in corso.</p>
+    ${ruleRow('presa', 'Se in tavola c’è la carta uguale', [['uguale', 'Prendi quella'], ['libera', 'Scegli tu']],
+      { uguale: 'Con una carta uguale in tavola devi prendere quella; la somma vale solo se non c’è. Il 15 si può sempre fare.', libera: 'Puoi prendere la carta uguale oppure più carte che ne fanno la somma, come preferisci.' })}
+    ${ruleRow('asso', 'L’asso piglia tutto', [[true, 'Sì'], [false, 'No']],
+      { true: 'Se in tavola non ci sono assi, l’asso prende tutte le carte.', false: 'L’asso vale 1 come le altre carte.' })}
+    ${ruleRow('ultimaScopa', 'Scopa con l’ultima carta', [[false, 'Non vale'], [true, 'Vale']],
+      { false: 'Vuotare la tavola con l’ultima carta della smazzata non conta come scopa.', true: 'Anche l’ultima carta della smazzata può fare scopa.' })}
+    ${ruleRow('capotto', 'Capotto', [[true, 'Vince la partita'], [false, 'Non conta']],
+      { true: `Chi prende tutti i ${CardArt.suitName('Q')} vince subito la partita.`, false: `Prendere tutti i ${CardArt.suitName('Q')} non dà niente di speciale.` })}
+    ${ruleRow('bussa', 'Bussata', [['manuale', 'La fai tu'], ['auto', 'Automatica']],
+      { manuale: 'Devi toccare Bussa prima di giocare la prima carta, altrimenti la perdi.', auto: 'Il gioco bussa per te quando hai bàrsega o decino. Vale dalla prossima distribuzione.' })}
+    ${prefs.rules ? '<button class="tskip" data-act="classicRules">Torna alle regole classiche</button>' : ''}
     <button class="big" data-act="back">Fatto</button>`;
+}
+function ruleRow(k, title, opts, tips) {
+  const v = rules()[k];
+  return `<h3>${title}</h3><div class="seg two">${opts.map(([x, l]) => `<button class="${v === x ? 'on' : ''}" data-rule="${k}" data-rv="${x}">${l}</button>`).join('')}</div>
+    <p class="muted lvl">${tips[v]}</p>`;
+}
+function applyRules() {
+  const r = rules();
+  if (prefs.rules && Object.keys(RULE_DEF()).every(k => r[k] === RULE_DEF()[k])) prefs.rules = null;
+  if (st) { st.rules = engineRules(); st.manual = r.bussa !== 'auto'; }
+  save();
 }
 function showSettings() {
   const p = $('panel'), keep = ui.panel === 'settings';
@@ -567,7 +594,7 @@ function startTutorial() {
 
 function newGame(mode) {
   prefs.mode = mode;
-  st = E.newGame({ mode, mattaSuit: prefs.matta || null, target: prefs.target, manual: true, level: prefs.level });
+  st = E.newGame({ mode, mattaSuit: prefs.matta || null, target: prefs.target, manual: rules().bussa !== 'auto', level: prefs.level, rules: engineRules() });
   ui.sel = null; ui.anim = null; ui.celebrated = false;
   setInfo(st.hand.turn === 0 ? 'Inizi tu' : `Inizia ${esc(seatName(st.hand.turn))}`);
   closePanel(); save(); beginHand();
@@ -649,6 +676,10 @@ $('panel').addEventListener('click', e => {
   if (!b) return;
   if (b.dataset.mode) return newGame(+b.dataset.mode);
   if (b.dataset.matta !== undefined) { prefs.matta = b.dataset.matta; save(); return showSettings(); }
+  if (b.dataset.rule) {
+    const raw = b.dataset.rv, v = raw === 'true' ? true : raw === 'false' ? false : raw;
+    prefs.rules = Object.assign(rules(), { [b.dataset.rule]: v }); applyRules(); render(); return showSettings();
+  }
   if (b.dataset.bgpick !== undefined) { prefs.bg = b.dataset.bgpick; applyBg(); save(); return showSettings(); }
   if (b.dataset.deck) { prefs.deck = b.dataset.deck; CardArt.setDeck(prefs.deck); applyBg(); save(); render(); if (st && st.hand.lastMove) setInfo(describe(st.hand.lastMove)); return showSettings(); }
   if (b.dataset.level) { prefs.level = b.dataset.level; save(); const t = $('panel').scrollTop; showHome(); $('panel').scrollTop = t; return; }
@@ -656,6 +687,7 @@ $('panel').addEventListener('click', e => {
   const a = b.dataset.act;
   if (a === 'rules') openPanel(RULES());
   else if (a === 'settings') showSettings();
+  else if (a === 'classicRules') { prefs.rules = null; applyRules(); render(); showSettings(); }
   else if (a === 'stats') openPanel(statsHTML());
   else if (a === 'resetStats') {
     if (b.dataset.sure) { stats = blankStats(); saveStats(); openPanel(statsHTML()); toast('Statistiche azzerate'); }

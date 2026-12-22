@@ -33,7 +33,7 @@
       mattaSuit: o.mattaSuit === undefined ? 'C' : o.mattaSuit,
       target: o.target || 51,
       score: [0, 0], dealer: Math.floor((o.rnd || Math.random)() * n),
-      manual: !!o.manual, level: o.level || null, handNo: 0, phase: 'play', events: [], winner: null, lastScore: null
+      manual: !!o.manual, level: o.level || null, rules: o.rules ? Object.assign({}, o.rules) : null, handNo: 0, phase: 'play', events: [], winner: null, lastScore: null
     };
     st.dealer = (st.dealer + n - 1) % n; // startHand avanza il mazziere
     startHand(st, o.rnd);
@@ -149,15 +149,19 @@
   }
 
   // Tutte le prese possibili con la carta c. Se l'elenco non è vuoto, prendere è obbligatorio.
+  // regole personalizzabili; senza indicazioni valgono quelle classiche
+  const RULES = { presa: 'uguale', asso: true, ultimaScopa: false, capotto: true };
+  const rule = (st, k) => (st.rules && st.rules[k] !== undefined ? st.rules[k] : RULES[k]);
+
   function options(st, c) {
     const T = st.hand.table;
     if (!T.length) return [];
     const cv = val(c);
-    if (cv === 1 && !T.some(x => val(x) === 1)) return [{ ids: T.map(x => x.id), kind: 'asso' }];
+    if (rule(st, 'asso') && cv === 1 && !T.some(x => val(x) === 1)) return [{ ids: T.map(x => x.id), kind: 'asso' }];
     const out = [];
     const eq = T.filter(x => val(x) === cv);
-    if (eq.length) eq.forEach(x => out.push({ ids: [x.id], kind: 'valore' }));
-    else subsets(T, cv, 2).forEach(ids => out.push({ ids, kind: 'somma' }));
+    eq.forEach(x => out.push({ ids: [x.id], kind: 'valore' }));
+    if (!eq.length || rule(st, 'presa') === 'libera') subsets(T, cv, 2).forEach(ids => out.push({ ids, kind: 'somma' }));
     if (cv < 15) subsets(T, 15 - cv, 1).forEach(ids => out.push({ ids, kind: '15' }));
     return out;
   }
@@ -187,7 +191,7 @@
       h.lastTaker = seat;
       mv.kind = o.kind;
       h.lastTake = mv;
-      if (!h.table.length && !last) { h.scope[t]++; mv.scopa = true; }
+      if (!h.table.length && (!last || rule(st, 'ultimaScopa'))) { h.scope[t]++; mv.scopa = true; }
     } else {
       h.table.push(card);
     }
@@ -237,7 +241,7 @@
     });
     add('Piccola', piccola.map(x => x ? x : '–'), piccola);
     const tot = [0, 1].map(t => rows.reduce((a, r) => a + r.pts[t], 0));
-    const capotto = nd[0] === 10 ? 0 : nd[1] === 10 ? 1 : null;
+    const capotto = !rule(st, 'capotto') ? null : nd[0] === 10 ? 0 : nd[1] === 10 ? 1 : null;
     return { rows, tot, capotto };
   }
 
@@ -349,7 +353,7 @@
           const taken = h.table.filter(x => o.ids.includes(x.id));
           const rest = h.table.filter(x => !o.ids.includes(x.id));
           score = cardWorth(c) + taken.reduce((a, x) => a + cardWorth(x), 0);
-          if (!rest.length && !last) score += L.sweep;
+          if (!rest.length && (!last || rule(st, 'ultimaScopa'))) score += L.sweep;
           score -= L.risk * sweepRisk(st, seat, rest, known);
           if (L.look) score -= L.look * exposure(st, seat, rest, known);
         } else {
@@ -366,7 +370,7 @@
 
   const api = {
     SUITS, SYM, SUIT_NAME, RANKS, label, teamOf, isMatta, newGame, startHand,
-    val, options, play, chooseMove, LEVELS, canKnock, knock, scoreHand, buona, initialTable, primiera
+    val, options, play, chooseMove, LEVELS, RULES, canKnock, knock, scoreHand, buona, initialTable, primiera
   };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   else root.Cirulla = api;
