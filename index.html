@@ -6,6 +6,8 @@
 <title>Cirulla</title>
 <meta name="claude:search" content="Gioco di carte Cirulla per cellulare, la variante genovese della scopa. Si gioca da soli contro il computer oppure in coppia con il computer contro due avversari, su un tappeto verde con carte francesi. Prese per valore o per quindici, asso piglia tutto, bàrsega, decino e Matta, partita a 51 punti.">
 <meta name="theme-color" content="#0d4b31">
+<meta name="cirulla-version" content="202612222130">
+<meta http-equiv="Cache-Control" content="no-cache">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&family=Fredoka:wght@600&family=Orbitron:wght@800&family=Press+Start+2P&family=Cinzel:wght@700&family=Audiowide&display=swap" rel="stylesheet">
 <style>
@@ -181,6 +183,7 @@ tr.tot td{font-weight:800;font-size:17px;border-bottom:0}
 @media (max-width:360px){.panel{padding:18px 14px}}
 .seg.two{grid-template-columns:1fr 1fr}
 .panel h2.sub{font-size:24px;margin-top:26px;padding-top:16px;border-top:2px solid #e6dfcc}
+@media (hover:hover) and (pointer:fine){.hs{flex-wrap:wrap;overflow:visible;justify-content:center}.hs .opt.dk{width:calc(50% - 4px)}}
 .big.gold{background:linear-gradient(#f6cf62,#e2ab2e);color:#2b1d05;box-shadow:0 3px 0 #a87a14}
 .big:disabled{opacity:.4}
 .tut .tdots{display:flex;gap:5px;justify-content:center;margin-bottom:8px}
@@ -242,11 +245,11 @@ tr.tot td{font-weight:800;font-size:17px;border-bottom:0}
   <div id="actions"></div>
 </div>
 <div id="ov" hidden><div class="panel" id="panel"></div></div>
-<script src="engine.js"></script>
-<script src="cards.js"></script>
-<script src="decks2.js"></script>
-<script src="sound.js"></script>
-<script src="tutorial.js"></script>
-<script src="app.js"></script>
+<script src="engine.js?v=202612222130"></script>
+<script src="cards.js?v=202612222130"></script>
+<script src="decks2.js?v=202612222130"></script>
+<script src="sound.js?v=202612222130"></script>
+<script src="tutorial.js?v=202612222130"></script>
+<script src="app.js?v=202612222130"></script>
 </body>
 </html>

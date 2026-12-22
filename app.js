@@ -720,4 +720,18 @@ if (st) {
 } else showHome();
 applyBg();
 showSound();
+
+// ---------- aggiornamenti: se online c'è una versione più nuova, ricarica una volta ----------
+(function checkUpdate() {
+  if (!/^https?:/.test(location.protocol)) return;
+  const cur = document.querySelector('meta[name="cirulla-version"]')?.content;
+  fetch('index.html', { cache: 'no-store' }).then(r => r.text()).then(t => {
+    const m = t.match(/name="cirulla-version" content="(\d+)"/);
+    if (!m || !cur || m[1] === cur) return;
+    if (sessionStorage.getItem('cirulla-reload') === m[1]) return;   // niente ricariche a catena
+    sessionStorage.setItem('cirulla-reload', m[1]);
+    if (st) save();
+    location.reload();
+  }).catch(() => {});
+})();
 }
