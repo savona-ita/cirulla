@@ -36,7 +36,7 @@ function info(type, trump) {
     sa: ['Senza atout', 'Nessun seme comanda. Ogni presa vale 2 punti.']
   }[type];
 }
-const sym = s => `<svg class="ks" viewBox="-.55 -.55 1.1 1.1" aria-hidden="true" fill="${s === 'C' || s === 'Q' ? '#c41a2e' : '#1d1d1f'}"><use href="#${CardArt.symId(s)}" x="-.5" y="-.5" width="1" height="1"/></svg>`;
+const sym = s => `<svg class="ks" viewBox="-.55 -.55 1.1 1.1" aria-hidden="true" fill="${CardArt.deck().big ? CardArt.color(s) : s === 'C' || s === 'Q' ? '#c41a2e' : '#1d1d1f'}"><use href="#${CardArt.symId(s)}" x="-.5" y="-.5" width="1" height="1"/></svg>`;
 
 // ---------- disegno ----------
 const cardHTML = (c, cls = '', tag = 'div', attrs = '') => `<${tag} class="card ${cls}" ${attrs} aria-label="${CardArt.cardName(c)}">${CardArt.svg(c)}</${tag}>`;
@@ -91,8 +91,8 @@ function renderHand() {
   const two = W < 520 && mine.length > 7, per = two ? Math.ceil(mine.length / 2) : mine.length;
   const w = Math.round(Math.min(W * .2, land ? H * .165 : H * .125, 92)), gap = Math.min(w + 6, (W - w - 4) / Math.max(1, per - 1));
   box.style.setProperty('--hw', w + 'px');
-  const row = cs => `<div class="krow">${cs.map((c, i) => cardHTML(c, 'hand' + (can && !can.has(c.id) && hints() ? ' no' : '') + (ui.sel === c.id ? ' sel' : ''), 'button',
-    `data-id="${c.id}" style="margin-left:${i ? Math.round(gap - w) : 0}px"${can && (can.has(c.id) || (!hints() && can.size)) ? '' : ' disabled'}`)).join('')}</div>`;
+  const row = cs => `<div class="krow">${cs.map((c, i) => cardHTML(c, 'hand' + (can && !can.has(c.id) && dim() ? ' no' : '') + (ui.sel === c.id ? ' sel' : ''), 'button',
+    `data-id="${c.id}" style="margin-left:${i ? Math.round(gap - w) : 0}px"${can && (can.has(c.id) || (!dim() && can.size)) ? '' : ' disabled'}`)).join('')}</div>`;
   box.innerHTML = two ? row(mine.slice(0, per)) + row(mine.slice(per)) : row(mine);
   box.classList.toggle('two', two);
 }
@@ -106,9 +106,11 @@ function bidHTML(h) {
   const m = h.auction.min, who = h.sold ? `${NAMES[h.sold.buyer]} offre ${prese(h.sold.price)}` : `${NAMES[st.dealer]} vende a ${prese(m)}`;
   return `<span class="hint">${who}. ${h.sold ? 'Rilanci?' : 'Compri?'}</span><div class="kbid"><button class="chip alt" data-bid="0">Passo</button>${[m, m + 1, m + 2].filter(n => n <= K.MAX_PRICE).map(n => `<button class="chip" data-bid="${n}">Compro a ${n}</button>`).join('')}</div>`;
 }
-// suggerimenti: carte non giocabili oscurate e frase sotto la mano; si spengono dal menu del King
-const hints = () => App.prefs.kingHints !== false;
-// senza suggerimenti il motivo si dice solo a chi tocca una carta non valida
+// aiuti: frase sotto la mano e carte non giocabili scurite; si spengono uno per uno dal menu del King.
+// kingHints è la vecchia scelta unica: chi l'aveva spenta voleva togliere la frase
+const phrase = () => App.prefs.kingPhrase !== undefined ? App.prefs.kingPhrase : App.prefs.kingHints !== false;
+const dim = () => App.prefs.kingDim !== false;
+// se le carte non si scuriscono, il motivo si dice solo a chi tocca una carta non valida
 function whyNot() {
   const h = st.hand, sn = CardArt.suitName;
   if (h.type === 'domino') return 'Questa carta non si può ancora attaccare';
@@ -117,7 +119,7 @@ function whyNot() {
   return h.hands[0].some(c => c.s === lead) ? `Devi rispondere a ${sn(lead)}` : 'Questa carta non si scarta alla prima presa';
 }
 function hint(turn, can) {
-  if (!turn || (!hints() && !(st.hand.type === 'domino' && !can.size))) return '';
+  if (!turn || (!phrase() && !(st.hand.type === 'domino' && !can.size))) return '';
   const h = st.hand;
   if (h.type === 'domino' && !can.size) return 'Non hai carte da attaccare: passi';
   if (ui.sel) return 'Toccala ancora, o tocca la tavola, per giocarla';
@@ -270,7 +272,7 @@ function showEnd() {
 function homeHTML() {
   const saved = st && st.phase !== 'gameOver';
   return `<h2>King</h2><p class="muted">Tredici smazzate, ognuna con la sua regola: prima si evita, poi si prende.</p>
-    ${saved ? `<button class="big" data-act="resume">Riprendi la partita, smazzata ${st.handNo} di 13</button>` : ''}
+    ${saved ? `<button class="big" data-act="resume">Riprendi, smazzata ${st.handNo} di 13</button>` : ''}
     <h3>${saved ? 'Oppure inizia una nuova partita' : 'Nuova partita'}</h3>
     <div class="modes"><button class="mode" data-king="new"><span class="ic">♚&#xFE0E;</span><div><b>Tu contro tre computer</b><span>Ognuno per sé, vince chi ha più punti</span></div></button></div>`;
 }
@@ -306,11 +308,11 @@ function statsHTML() {
     <h3>Vittorie per livello</h3>${App.levelBars(S.lv)}
     <button class="big" data-act="back">Indietro</button><button class="tskip" data-king="reset">Azzera le statistiche</button>`;
 }
-// scelta dei suggerimenti, nel menu principale del King
+// aiuti durante il gioco, nel menu principale del King: due interruttori indipendenti
 function hintsHTML() {
-  const on = hints(), b = (x, l) => `<button class="${on === x ? 'on' : ''}" data-king="hints" data-v="${x}">${l}</button>`;
-  return `<h3>Suggerimenti</h3><div class="seg two">${b(true, 'Accesi')}${b(false, 'Spenti')}</div>
-    <p class="muted lvl">${on ? 'Quando tocca a te, le carte che non puoi giocare si scuriscono e sotto la mano leggi cosa fare.' : 'Le carte restano tutte uguali e devi ricordarti tu le regole. Se tocchi una carta non valida, il gioco ti dice perché.'}</p>`;
+  const row = (k, on, t, d) => `<button class="switch" role="switch" aria-checked="${on}" data-king="help" data-k="${k}"><span><b>${t}</b><small>${d}</small></span><i></i></button>`;
+  return `<h3>Aiuti</h3>${row('kingPhrase', phrase(), 'Frase sotto la mano', 'Ti ricorda cosa fare, come «Rispondi a fiori»')}
+    ${row('kingDim', dim(), 'Scurisci le carte non giocabili', 'Restano chiare solo quelle che puoi giocare')}`;
 }
 function newGame() {
   clearTimeout(ui.timer);
@@ -321,7 +323,7 @@ function act(b) {
   const a = b.dataset.king;
   if (a === 'new') newGame();
   else if (a === 'next') { K.startHand(st); save(); App.closePanel(); deal(); }
-  else if (a === 'hints') { App.prefs.kingHints = b.dataset.v === 'true'; App.save(); render(); const p = $('panel'), y = p.scrollTop; App.showHome(); p.scrollTop = y; }
+  else if (a === 'help') { App.prefs[b.dataset.k] = b.getAttribute('aria-checked') !== 'true'; App.save(); render(); const p = $('panel'), y = p.scrollTop; App.showHome(); p.scrollTop = y; }
   else if (a === 'rule') {
     App.prefs.kingRules = Object.assign({}, App.prefs.kingRules, { [b.dataset.k]: b.dataset.v === 'true' });
     if (st) { st.rules = Object.assign({}, K.RULES, App.prefs.kingRules); save(); }

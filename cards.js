@@ -1,4 +1,4 @@
-/* Carte disegnate in SVG, cinque mazzi: genovesi, francesi, napoletane, cartoon, robot.
+/* Carte disegnate in SVG, sei mazzi: genovesi, essenziale (solo numero e seme), francesi, napoletane, cartoon, robot.
    Cartoon e Robot hanno personaggi originali, solo ispirati a uno stile.
    Gli id dei semi restano C, Q, F, P (cuori/coppe, quadri/denari, fiori/bastoni, picche/spade).
    Espone window.CardArt. */
@@ -155,6 +155,9 @@ const FIG_R = {
 const DECKS = {
   genovesi: { name: 'Genovesi', ita: false, idx: ['A', '2', '3', '4', '5', '6', '7', 'F', 'D', 'R'], back: ['#8e1b24', '#a8262f'],
     fig: ['Fante', 'Donna', 'Re'], bust: ['F', 'D', 'R'] },
+  // solo numero e seme, grandi e in quattro colori: si legge anche con le carte sovrapposte su schermi piccoli
+  essenziale: { name: 'Essenziale', ita: false, big: true, idx: ['A', '2', '3', '4', '5', '6', '7', 'F', 'D', 'R'], back: ['#17324d', '#24507a'],
+    fig: ['Fante', 'Donna', 'Re'], bust: ['F', 'D', 'R'], colors: { C: '#c8102e', Q: '#1457b8', F: '#127339', P: '#17181c' } },
   francesi: { name: 'Francesi', ita: false, idx: ['A', '2', '3', '4', '5', '6', '7', 'J', 'Q', 'K'], back: ['#1f3f8a', '#2b55b0'],
     fig: ['Fante', 'Donna', 'Re'], bust: ['F', 'D', 'R'], alt: true },
   napoletane: { name: 'Napoletane', ita: true, idx: ['1', '2', '3', '4', '5', '6', '7', 'F', 'C', 'R'], back: ['#1f4fa3', '#e9eef7'],
@@ -215,6 +218,10 @@ function colOf(c) {
 }
 function svg(c0, matta) {
   const c = norm(c0), col = colOf(c), ix = ixOf(c0);
+  const star = matta ? `<path d="M88 6l1.8 3.9 4.2.5-3.1 2.9.8 4.2-3.7-2.1-3.7 2.1.8-4.2-3.1-2.9 4.2-.5z" fill="${GOLD}" stroke="#8a6410" stroke-width=".6"/>` : '';
+  if (D.big) return `<svg viewBox="0 0 100 140" fill="${col}" aria-hidden="true"><rect x=".5" y=".5" width="99" height="139" rx="9" fill="#fff" stroke="#b9bfc6"/>
+    <text x="${ix.length > 1 ? 33 : 28}" y="41" text-anchor="middle" font-size="46"${ix.length > 1 ? ' textLength="54" lengthAdjust="spacingAndGlyphs"' : ''} font-weight="800" font-family="Rubik,system-ui,sans-serif">${ix}</text>
+    ${pip(c.s, 28, 62, 34)}${pip(c.s, 64, 105, 58)}${star}</svg>`;
   const idx = `<text x="10" y="19" text-anchor="middle" font-size="16"${ix.length > 1 ? ' textLength="15" lengthAdjust="spacingAndGlyphs"' : ''} font-weight="800" font-family="${D.font || 'Rubik,system-ui,sans-serif'}">${ix}</text>${pip(c.s, 10, 28, D.ita ? 12 : 10)}`;
   let body = '';
   if (c.v === 1) {
@@ -238,7 +245,6 @@ function svg(c0, matta) {
       <path d="M17 70H83" stroke="${INK}" stroke-width=".8"/>
       ${pip(c.s, 26, 23, 11)}${pip(c.s, 74, 117, 11, true)}`;
   }
-  const star = matta ? `<path d="M88 6l1.8 3.9 4.2.5-3.1 2.9.8 4.2-3.7-2.1-3.7 2.1.8-4.2-3.1-2.9 4.2-.5z" fill="${GOLD}" stroke="#8a6410" stroke-width=".6"/>` : '';
   const br = D.ita || D.style === 'c' ? '' : `<g transform="rotate(180 50 70)">${idx}</g>`;
   const face = D.face ? D.face : D.style === 'c' ? '<rect x=".8" y=".8" width="98.4" height="138.4" rx="12" fill="url(#gCream)" stroke="#e9c98f" stroke-width="1.6"/>'
     : D.style === 'r' ? '<rect x=".5" y=".5" width="99" height="139" rx="7" fill="url(#gPanel)" stroke="#5b6b7d"/><path d="M6 46H14M86 46H94M6 94H14M86 94H94" stroke="#9aa8b8" stroke-width="1"/>' + [[6, 6], [94, 6], [6, 134], [94, 134]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="1.6" fill="#8796aa"/>`).join('')
@@ -273,5 +279,5 @@ function mini(c) {
 }
 function addDeck(key, cfg, defsHTML) { DECKS[key] = cfg; if (defsHTML) defs.querySelector('defs').insertAdjacentHTML('beforeend', defsHTML); }
 const short = c => D.ita ? ixOf(c) : ixOf(c) + SSYM[c.s];
-window.CardArt = { svg, mini, back, setDeck, addDeck, symId, label, cardName, suitName, figNames, short, DECKS, deck: () => D, idx: () => D.idx };
+window.CardArt = { svg, mini, back, setDeck, addDeck, symId, label, cardName, suitName, figNames, short, color: s => colOf({ s }), DECKS, deck: () => D, idx: () => D.idx };
 }
