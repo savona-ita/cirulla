@@ -507,6 +507,7 @@ const ICON = {
   learn: '<svg viewBox="0 0 24 24"><path d="M12 4L2 9l10 5l10-5zM6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   rules: '<svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z M9 11h6M9 15h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   stats: '<svg viewBox="0 0 24 24"><path d="M5 20V12M12 20V5M19 20v-6" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></svg>',
+  house: '<svg viewBox="0 0 24 24"><path d="M3 11l9-7l9 7M5.5 9.5V20h13V9.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/><path d="M10 20v-5h4v5" fill="none" stroke="currentColor" stroke-width="2"/></svg>',
   gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M12 2.5v3M12 18.5v3M2.5 12h3M18.5 12h3M5.3 5.3l2.1 2.1M16.6 16.6l2.1 2.1M5.3 18.7l2.1-2.1M16.6 7.4l2.1-2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
 };
 function homeHTML() {
@@ -526,12 +527,13 @@ function homeHTML() {
     <p class="muted lvl">${LEVEL_TIP[prefs.level]}${later}</p>
     <button class="table-card" data-act="settings" data-bg="${bgK}">
       ${deckPreview(prefs.deck)}
-      <span class="tc-txt"><b>${CardArt.DECKS[prefs.deck].name}</b><span>${bgName} · Matta ${prefs.matta ? CardArt.label({ s: prefs.matta, v: 7 }) : 'nessuna'} · a ${prefs.target} punti${prefs.rules ? ' · regole della casa' : ''}</span></span>
+      <span class="tc-txt"><b>${CardArt.DECKS[prefs.deck].name}</b><span>${bgName} · Matta ${prefs.matta ? CardArt.label({ s: prefs.matta, v: 7 }) : 'nessuna'} · a ${prefs.target} punti</span></span>
       <span class="tc-go">${ICON.gear}Cambia</span>
     </button>
     <div class="tools">
       <button data-act="tutorial">${ICON.learn}Tutorial</button>
-      <button data-act="rules">${ICON.rules}Regole</button>
+      <button data-act="rules">${ICON.rules}Come si gioca</button>
+      <button data-act="house">${ICON.house}Regole della casa${prefs.rules ? '<i class="dot"></i>' : ''}</button>
       <button data-act="stats">${ICON.stats}Statistiche</button>
     </div></div>`;
 }
@@ -539,7 +541,7 @@ function settingsHTML() {
   const m = prefs.matta;
   const mOpt = (v, l) => `<button class="${m === v ? 'on' : ''}" data-matta="${v}">${l}</button>`;
   const tOpt = v => `<button class="${prefs.target === v ? 'on' : ''}" data-target="${v}">${v}</button>`;
-  return `<h2>Tavolo e regole</h2>
+  return `<h2>Il tuo tavolo</h2>
     <h3>Mazzo <small>${CardArt.DECKS[prefs.deck].name}</small></h3>
     <div class="hs" data-hs="deck">${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt dk ${prefs.deck === k ? 'on' : ''}" data-deck="${k}">${d.name}${deckPreview(k)}</button>`).join('')}</div>
     <h3>Sfondo <small>${prefs.bg ? CardArt.DECKS[prefs.bg].name : 'come il mazzo'}</small></h3>
@@ -547,7 +549,10 @@ function settingsHTML() {
     <h3>Matta</h3><div class="seg five">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'No')}</div>
     <p class="muted lvl">Un 7 che vale la carta che ti serve per bussare e per il 15 iniziale.</p>
     <h3>Punti per vincere</h3><div class="seg">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>
-    <h2 class="sub">Regole della casa</h2>
+    <button class="big" data-act="back">Fatto</button>`;
+}
+function houseHTML() {
+  return `<h2>Regole della casa</h2>
     <p class="muted">Ogni tavolo ha le sue usanze: scegli come giocate voi. Valgono subito, anche nella partita in corso.</p>
     ${ruleRow('presa', 'Se in tavola c’è la carta uguale', [['uguale', 'Prendi quella'], ['libera', 'Scegli tu']],
       { uguale: 'Con una carta uguale in tavola devi prendere quella; la somma vale solo se non c’è. Il 15 si può sempre fare.', libera: 'Puoi prendere la carta uguale oppure più carte che ne fanno la somma, come preferisci.' })}
@@ -563,6 +568,11 @@ function settingsHTML() {
       { manuale: 'Devi toccare Bussa prima di giocare la prima carta, altrimenti la perdi.', auto: 'Il gioco bussa per te quando hai bàrsega o decino. Vale dalla prossima distribuzione.' })}
     ${prefs.rules ? '<button class="tskip" data-act="classicRules">Torna alle regole classiche</button>' : ''}
     <button class="big" data-act="back">Fatto</button>`;
+}
+function showHouse() {
+  const p = $('panel'), keep = ui.panel === 'house', top = p.scrollTop;
+  openPanel(houseHTML(), 'house');
+  if (keep) p.scrollTop = top;
 }
 function ruleRow(k, title, opts, tips) {
   const v = rules()[k];
@@ -684,7 +694,7 @@ $('panel').addEventListener('click', e => {
   if (b.dataset.matta !== undefined) { prefs.matta = b.dataset.matta; save(); return showSettings(); }
   if (b.dataset.rule) {
     const raw = b.dataset.rv, v = raw === 'true' ? true : raw === 'false' ? false : raw;
-    prefs.rules = Object.assign(rules(), { [b.dataset.rule]: v }); applyRules(); render(); return showSettings();
+    prefs.rules = Object.assign(rules(), { [b.dataset.rule]: v }); applyRules(); render(); return showHouse();
   }
   if (b.dataset.bgpick !== undefined) { prefs.bg = b.dataset.bgpick; applyBg(); save(); return showSettings(); }
   if (b.dataset.deck) { prefs.deck = b.dataset.deck; CardArt.setDeck(prefs.deck); applyBg(); save(); render(); if (st && st.hand.lastMove) setInfo(describe(st.hand.lastMove)); return showSettings(); }
@@ -693,7 +703,8 @@ $('panel').addEventListener('click', e => {
   const a = b.dataset.act;
   if (a === 'rules') openPanel(RULES());
   else if (a === 'settings') showSettings();
-  else if (a === 'classicRules') { prefs.rules = null; applyRules(); render(); showSettings(); }
+  else if (a === 'classicRules') { prefs.rules = null; applyRules(); render(); showHouse(); }
+  else if (a === 'house') showHouse();
   else if (a === 'stats') openPanel(statsHTML());
   else if (a === 'resetStats') {
     if (b.dataset.sure) { stats = blankStats(); saveStats(); openPanel(statsHTML()); toast('Statistiche azzerate'); }
