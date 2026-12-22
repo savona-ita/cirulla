@@ -3,7 +3,7 @@ const E = window.Cirulla;
 const $ = id => document.getElementById(id);
 const KEY = 'cirulla-v1';
 let st = null;                 // stato della partita (JSON puro)
-let prefs = { mode: 1, matta: 'C', target: 51, deck: 'genovesi', sound: 'all', level: 'normale', bg: '', rules: null };
+let prefs = { mode: 1, matta: 'C', target: 51, deck: 'genovesi', sound: 'all', level: 'normale', bg: '', rules: null, game: 'cirulla', kingRules: null };
 const RULE_DEF = () => ({ presa: 'uguale', asso: true, ultimaScopa: false, capotto: true, capotun: false, bussa: 'manuale' });
 const rules = () => Object.assign(RULE_DEF(), prefs.rules || {});
 const engineRules = () => { const r = rules(); return { presa: r.presa, asso: r.asso, ultimaScopa: r.ultimaScopa, capotto: r.capotto, capotun: r.capotun }; };
@@ -413,7 +413,7 @@ async function animateMove(seat, cardId, optIdx) {
 
 function step() {
   clearTimeout(ui.timer);
-  if (!st || ui.moving) return;
+  if (!st || ui.moving || prefs.game !== 'cirulla' || Intro.open()) return;
   if (!$('ov').hidden && ui.panel !== 'end') return;   // con il menu aperto la partita resta in pausa
   if (st.phase === 'handEnd' || st.phase === 'gameOver') { ui.timer = setTimeout(showHandEnd, 700); return; }
   const t = st.hand.turn;
@@ -466,9 +466,10 @@ function recordStats(sc) {
   saveStats(); save();
 }
 const pct = (w, p) => p ? Math.round(100 * w / p) + '%' : '–';
+const sbar = (l, [p, w]) => `<div class="sbar"><span>${l}</span><div><i style="width:${p ? 100 * w / p : 0}%"></i></div><em>${p ? `${w} su ${p}` : 'nessuna'}</em></div>`;
 function statsHTML() {
   const S = stats, tile = (n, l) => `<div class="stile"><b>${n}</b><span>${l}</span></div>`;
-  const bar = (l, [p, w]) => `<div class="sbar"><span>${l}</span><div><i style="width:${p ? 100 * w / p : 0}%"></i></div><em>${p ? `${w} su ${p}` : 'nessuna'}</em></div>`;
+  const bar = sbar;
   return `<h2>Statistiche</h2>
     ${S.played ? '' : '<p class="muted">Non hai ancora finito una partita: i numeri si riempiono man mano che giochi.</p>'}
     <div class="stiles">${tile(S.played, 'partite')}${tile(S.won, 'vinte')}${tile(pct(S.won, S.played), 'vittorie')}
@@ -514,26 +515,28 @@ function homeHTML() {
   const saved = st && st.phase !== 'gameOver';
   const later = saved && (st.level || 'difficile') !== prefs.level ? ' Vale dalla prossima partita.' : '';
   const bgK = prefs.bg || prefs.deck, bgName = prefs.bg ? 'sfondo ' + CardArt.DECKS[prefs.bg].name : 'sfondo del mazzo';
-  return `<div class="home"><h2>Cirulla</h2><p class="muted">La scopa genovese, con il 15 e l’asso che piglia tutto.</p>
+  const king = prefs.game === 'king';
+  const pick = '<button class="allgames" data-act="intro"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7l7 7" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>Tutti i giochi</button>';
+  return `<div class="home">${pick}${king ? King.homeHTML() : `<h2>Cirulla</h2><p class="muted">La scopa genovese, con il 15 e l’asso che piglia tutto.</p>
     ${!prefs.tutDone ? `<button class="big gold" data-act="tutorial">Impara a giocare</button>` : ''}
     ${saved ? '<button class="big" data-act="resume">Riprendi la partita</button>' : ''}
     <h3>${saved ? 'Oppure inizia una nuova partita' : 'Nuova partita'}</h3>
     <div class="modes">
       <button class="mode" data-mode="1"><span class="ic">♠&#xFE0E;</span><div><b>Tu contro il computer</b><span>Uno contro uno</span></div></button>
       <button class="mode" data-mode="2"><span class="ic">♥&#xFE0E;♣&#xFE0E;</span><div><b>In coppia con il computer</b><span>Tu e il compagno contro due avversari</span></div></button>
-    </div>
+    </div>`}
     <h3>Livello del computer</h3>
     <div class="seg">${Object.keys(LEVEL_NAME).map(k => `<button class="${prefs.level === k ? 'on' : ''}" data-level="${k}">${LEVEL_NAME[k]}</button>`).join('')}</div>
-    <p class="muted lvl">${LEVEL_TIP[prefs.level]}${later}</p>
+    <p class="muted lvl">${king ? King.levelTip(prefs.level, true) : LEVEL_TIP[prefs.level] + later}</p>${king ? King.hintsHTML() : ''}
     <button class="table-card" data-act="settings" data-bg="${bgK}">
       ${deckPreview(prefs.deck)}
-      <span class="tc-txt"><b>${CardArt.DECKS[prefs.deck].name}</b><span>${bgName} · Matta ${prefs.matta ? CardArt.label({ s: prefs.matta, v: 7 }) : 'nessuna'} · a ${prefs.target} punti</span></span>
+      <span class="tc-txt"><b>${CardArt.DECKS[prefs.deck].name}</b><span>${bgName}${king ? '' : ` · Matta ${prefs.matta ? CardArt.label({ s: prefs.matta, v: 7 }) : 'nessuna'} · a ${prefs.target} punti`}</span></span>
       <span class="tc-go">${ICON.gear}Cambia</span>
     </button>
-    <div class="tools">
-      <button data-act="tutorial">${ICON.learn}Tutorial</button>
+    <div class="tools${king ? ' three' : ''}">
+      ${king ? '' : `<button data-act="tutorial">${ICON.learn}Tutorial</button>`}
       <button data-act="rules">${ICON.rules}Come si gioca</button>
-      <button data-act="house">${ICON.house}Regole della casa${prefs.rules ? '<i class="dot"></i>' : ''}</button>
+      <button data-act="house">${ICON.house}Regole della casa${(king ? King.changedRules() : prefs.rules) ? '<i class="dot"></i>' : ''}</button>
       <button data-act="stats">${ICON.stats}Statistiche</button>
     </div></div>`;
 }
@@ -546,9 +549,9 @@ function settingsHTML() {
     <div class="hs" data-hs="deck">${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt dk ${prefs.deck === k ? 'on' : ''}" data-deck="${k}">${d.name}${deckPreview(k)}</button>`).join('')}</div>
     <h3>Sfondo <small>${prefs.bg ? CardArt.DECKS[prefs.bg].name : 'come il mazzo'}</small></h3>
     <div class="hs" data-hs="bg"><button class="opt bg ${prefs.bg ? '' : 'on'}" data-bgpick=""><span class="sw" data-bg="${prefs.deck}"></span>Come il mazzo</button>${Object.entries(CardArt.DECKS).map(([k, d]) => `<button class="opt bg ${prefs.bg === k ? 'on' : ''}" data-bgpick="${k}"><span class="sw" data-bg="${k}"></span>${d.name}</button>`).join('')}</div>
-    <h3>Matta</h3><div class="seg five">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'No')}</div>
+    ${prefs.game === 'king' ? '' : `<h3>Matta</h3><div class="seg five">${['C', 'Q', 'F', 'P'].map(x => mOpt(x, CardArt.label({ s: x, v: 7 }))).join('')}${mOpt('', 'No')}</div>
     <p class="muted lvl">Un 7 che vale la carta che ti serve per bussare e per il 15 iniziale.</p>
-    <h3>Punti per vincere</h3><div class="seg">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>
+    <h3>Punti per vincere</h3><div class="seg">${tOpt(31)}${tOpt(51)}${tOpt(101)}</div>`}
     <button class="big" data-act="back">Fatto</button>`;
 }
 function houseHTML() {
@@ -680,16 +683,43 @@ const SND = {
   off: '<svg viewBox="0 0 24 24"><path d="M4 9h4l5-4v14l-5-4H4z" fill="currentColor"/><path d="M16 9l6 6M22 9l-6 6" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>'
 };
 const SND_LABEL = { all: 'Musica ed effetti', sfx: 'Solo effetti', off: 'Muto' };
-function showSound() { $('soundBtn').innerHTML = SND[prefs.sound]; $('soundBtn').setAttribute('aria-label', 'Suono: ' + SND_LABEL[prefs.sound]); }
-$('soundBtn').addEventListener('click', () => {
+function showSound() { for (const b of [$('soundBtn'), $('ksound')]) { b.innerHTML = SND[prefs.sound]; b.setAttribute('aria-label', 'Suono: ' + SND_LABEL[prefs.sound]); } }
+// ---------- due giochi, una sola app: si mostra un tavolo alla volta ----------
+function showGame() {
+  const king = prefs.game === 'king';
+  if (!king) King.hide(); else clearTimeout(ui.timer);
+  $('app').hidden = king; $('king').hidden = !king;
+  document.title = king ? 'King' : 'Cirulla';
+  if (king) King.render(); else if (st) render();
+}
+// pagina d'apertura: si sceglie il gioco, poi si entra nel suo menu
+function showIntro() {
+  clearTimeout(ui.timer); King.hide(); closePanel();
+  document.title = 'Cirulla e King';
+  Intro.show({ cirulla: st && st.phase !== 'gameOver' ? `In corso, ${st.score[0]} a ${st.score[1]}` : '', king: King.status() });
+}
+$('intro').addEventListener('click', e => {
+  const b = e.target.closest('[data-enter]');
+  if (!b) return;
+  Sfx.play('card');
+  prefs.game = b.dataset.enter; save();
+  Intro.hide(); showGame(); showHome();
+});
+// quello che serve al King
+window.App = { prefs, save, openPanel, closePanel, showHome, toast, confetti, cycleSound, TROPHY, panelKind: () => ui.panel,
+  levelBars: lv => Object.keys(LEVEL_NAME).map(k => sbar(LEVEL_NAME[k], lv[k])).join('') };
+function cycleSound() {
   prefs.sound = { all: 'sfx', sfx: 'off', off: 'all' }[prefs.sound] || 'all';
   Sfx.setMode(prefs.sound); Sfx.unlock(); showSound(); save(); toast(SND_LABEL[prefs.sound]);
-});
+}
+$('soundBtn').addEventListener('click', cycleSound);
 document.addEventListener('pointerdown', () => Sfx.unlock(), { capture: true });
 $('menuBtn').addEventListener('click', () => { clearTimeout(ui.timer); showHome(); });
 $('panel').addEventListener('click', e => {
   const b = e.target.closest('button');
   if (!b) return;
+  const king = prefs.game === 'king';
+  if (b.dataset.king) return King.act(b);
   if (b.dataset.mode) return newGame(+b.dataset.mode);
   if (b.dataset.matta !== undefined) { prefs.matta = b.dataset.matta; save(); return showSettings(); }
   if (b.dataset.rule) {
@@ -697,23 +727,24 @@ $('panel').addEventListener('click', e => {
     prefs.rules = Object.assign(rules(), { [b.dataset.rule]: v }); applyRules(); render(); return showHouse();
   }
   if (b.dataset.bgpick !== undefined) { prefs.bg = b.dataset.bgpick; applyBg(); save(); return showSettings(); }
-  if (b.dataset.deck) { prefs.deck = b.dataset.deck; CardArt.setDeck(prefs.deck); applyBg(); save(); render(); if (st && st.hand.lastMove) setInfo(describe(st.hand.lastMove)); return showSettings(); }
+  if (b.dataset.deck) { prefs.deck = b.dataset.deck; CardArt.setDeck(prefs.deck); applyBg(); save(); render(); King.render(); if (st && st.hand.lastMove) setInfo(describe(st.hand.lastMove)); return showSettings(); }
   if (b.dataset.level) { prefs.level = b.dataset.level; save(); const t = $('panel').scrollTop; showHome(); $('panel').scrollTop = t; return; }
   if (b.dataset.target) { prefs.target = +b.dataset.target; save(); return showSettings(); }
   const a = b.dataset.act;
-  if (a === 'rules') openPanel(RULES());
+  if (a === 'rules') openPanel(king ? King.rulesHTML() : RULES());
   else if (a === 'settings') showSettings();
   else if (a === 'classicRules') { prefs.rules = null; applyRules(); render(); showHouse(); }
-  else if (a === 'house') showHouse();
-  else if (a === 'stats') openPanel(statsHTML());
+  else if (a === 'house') king ? openPanel(King.houseHTML(), 'king') : showHouse();
+  else if (a === 'stats') openPanel(king ? King.statsHTML() : statsHTML());
   else if (a === 'resetStats') {
     if (b.dataset.sure) { stats = blankStats(); saveStats(); openPanel(statsHTML()); toast('Statistiche azzerate'); }
     else { b.dataset.sure = 1; b.textContent = 'Tocca di nuovo per confermare'; }
   }
   else if (a === 'tutorial') startTutorial();
+  else if (a === 'intro') showIntro();
   else if (a === 'back') showHome();
-  else if (a === 'close') { closePanel(); step(); }
-  else if (a === 'resume') { closePanel(); step(); }
+  else if (a === 'close') { closePanel(); king ? King.resume() : step(); }
+  else if (a === 'resume') { closePanel(); king ? King.resume() : step(); }
   else if (a === 'next') { E.startHand(st); setInfo(`Smazzata ${st.handNo}: dà le carte ${esc(seatName(st.dealer))}`); closePanel(); save(); beginHand(); }
   else if (a === 'again') newGame(st.mode);
   else if (a === 'home') showHome();
@@ -724,12 +755,10 @@ Sfx.setMode(prefs.sound);
 const saved = load();
 if (saved) { if (saved.prefs) prefs = Object.assign(prefs, saved.prefs);
   CardArt.setDeck(prefs.deck); Sfx.setMode(prefs.sound || 'all'); if (saved.st && saved.st.ver === 1) st = saved.st; }
-if (st) {
-  render();
-  if (st.phase === 'play') { setInfo('Partita ripresa'); step(); }
-  else showHandEnd();
-} else showHome();
+showGame();
+if (st && st.phase === 'play') setInfo('Partita ripresa');
 applyBg();
+showIntro();
 showSound();
 
 // ---------- aggiornamenti: se online c'è una versione più nuova, ricarica una volta ----------
