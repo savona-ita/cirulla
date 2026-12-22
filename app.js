@@ -4,9 +4,9 @@ const $ = id => document.getElementById(id);
 const KEY = 'cirulla-v1';
 let st = null;                 // stato della partita (JSON puro)
 let prefs = { mode: 1, matta: 'C', target: 51, deck: 'genovesi', sound: 'all', level: 'normale', bg: '', rules: null };
-const RULE_DEF = () => ({ presa: 'uguale', asso: true, ultimaScopa: false, capotto: true, bussa: 'manuale' });
+const RULE_DEF = () => ({ presa: 'uguale', asso: true, ultimaScopa: false, capotto: true, capotun: false, bussa: 'manuale' });
 const rules = () => Object.assign(RULE_DEF(), prefs.rules || {});
-const engineRules = () => { const r = rules(); return { presa: r.presa, asso: r.asso, ultimaScopa: r.ultimaScopa, capotto: r.capotto }; };
+const engineRules = () => { const r = rules(); return { presa: r.presa, asso: r.asso, ultimaScopa: r.ultimaScopa, capotto: r.capotto, capotun: r.capotun }; };
 // sfondo: quello del mazzo, a meno che il giocatore ne abbia scelto un altro
 function applyBg() { document.documentElement.dataset.bg = CardArt.DECKS[prefs.bg] ? prefs.bg : (CardArt.DECKS[prefs.deck] ? prefs.deck : 'genovesi'); }
 // ---------- statistiche (salvate a parte, sopravvivono alle nuove partite) ----------
@@ -434,6 +434,10 @@ function showHandEnd() {
   if (st.phase === 'gameOver') {
     const won = st.winner === 0;
     title = won ? `<span class="trophy">${TROPHY}</span>` + (st.n === 4 ? 'Avete vinto!' : 'Hai vinto!') : (st.n === 4 ? 'Hanno vinto loro' : 'Ha vinto il computer');
+    if (st.capotun) {
+      const tc = h.table, withM = tc.some(c => E.isMatta(st, c));
+      sub += `<p><b>Capotùn:</b> all’inizio in tavola c’erano ${withM ? 'tre carte uguali e la Matta' : 'quattro carte uguali'}, e ${st.winner === 0 ? (st.n === 4 ? 'la vostra coppia' : 'tu') : (st.n === 4 ? 'la loro coppia' : 'il computer')}, che dava le carte, vince la partita.</p><div class="last" style="--tw:54px">${tc.map(c => cardHTML(c)).join('')}</div>`;
+    }
     if (st.capotto) sub += `<p><b>Capotto:</b> ${tn[st.winner]} ha preso tutti i ${CardArt.suitName('Q')}.</p>`;
     btn = '<button class="big" data-act="again">Nuova partita</button><button class="big sec" data-act="home">Cambia modalità</button>';
   }
@@ -553,6 +557,8 @@ function settingsHTML() {
       { false: 'Vuotare la tavola con l’ultima carta della smazzata non conta come scopa.', true: 'Anche l’ultima carta della smazzata può fare scopa.' })}
     ${ruleRow('capotto', 'Capotto', [[true, 'Vince la partita'], [false, 'Non conta']],
       { true: `Chi prende tutti i ${CardArt.suitName('Q')} vince subito la partita.`, false: `Prendere tutti i ${CardArt.suitName('Q')} non dà niente di speciale.` })}
+    ${ruleRow('capotun', 'Capotùn', [[false, 'No'], [true, 'Sì']],
+      { false: 'Quattro carte uguali in tavola all’inizio non hanno niente di speciale.', true: 'Se all’inizio escono in tavola quattro carte uguali (o tre più la Matta), chi dà le carte vince subito la partita.' })}
     ${ruleRow('bussa', 'Bussata', [['manuale', 'La fai tu'], ['auto', 'Automatica']],
       { manuale: 'Devi toccare Bussa prima di giocare la prima carta, altrimenti la perdi.', auto: 'Il gioco bussa per te quando hai bàrsega o decino. Vale dalla prossima distribuzione.' })}
     ${prefs.rules ? '<button class="tskip" data-act="classicRules">Torna alle regole classiche</button>' : ''}

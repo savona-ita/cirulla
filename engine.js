@@ -70,6 +70,15 @@
     };
     st.hand = h;
     st.phase = 'play';
+    // capotùn: quattro carte uguali in tavola (o tre uguali più la Matta) e chi dà vince la partita
+    const nm = table.filter(c => !isMatta(st, c));
+    if (rule(st, 'capotun') && nm.every(c => c.v === nm[0].v) && nm.length >= 3) {
+      dealRound(st);
+      st.phase = 'gameOver'; st.winner = teamOf(st.dealer); st.capotun = true;
+      st.lastScore = { rows: [], tot: [0, 0], capotto: null };
+      st.events.push({ type: 'capotun', seat: st.dealer, cards: table.slice() });
+      return;
+    }
     const s = initialTable(st, table);
     if (s) {
       const t = teamOf(st.dealer), sc = s === 30 ? 2 : 1;
@@ -150,7 +159,7 @@
 
   // Tutte le prese possibili con la carta c. Se l'elenco non è vuoto, prendere è obbligatorio.
   // regole personalizzabili; senza indicazioni valgono quelle classiche
-  const RULES = { presa: 'uguale', asso: true, ultimaScopa: false, capotto: true };
+  const RULES = { presa: 'uguale', asso: true, ultimaScopa: false, capotto: true, capotun: false };
   const rule = (st, k) => (st.rules && st.rules[k] !== undefined ? st.rules[k] : RULES[k]);
 
   function options(st, c) {
