@@ -270,9 +270,9 @@ function showEnd() {
   App.openPanel(head + foot, 'kend');
 }
 function homeHTML() {
-  const saved = st && st.phase !== 'gameOver';
+  const over = !!st && st.phase === 'gameOver', saved = st && (!over || !st.counted); // finita ma col risultato ancora da vedere
   return `<h2>King</h2><p class="muted">Tredici smazzate, ognuna con la sua regola: prima si evita, poi si prende.</p>
-    ${saved ? `<button class="big" data-act="resume">Riprendi, smazzata ${st.handNo} di 13</button>` : ''}
+    ${saved ? `<button class="big" data-act="resume">${over ? 'Vedi il risultato' : `Riprendi, smazzata ${st.handNo} di 13`}</button>` : ''}
     <h3>${saved ? 'Oppure inizia una nuova partita' : 'Nuova partita'}</h3>
     <div class="modes"><button class="mode" data-king="new"><span class="ic">♚&#xFE0E;</span><div><b>Tu contro tre computer</b><span>Ognuno per sé, vince chi ha più punti</span></div></button></div>`;
 }

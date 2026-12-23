@@ -11,7 +11,7 @@ function unlock() {
       sfxBus = ctx.createGain(); sfxBus.gain.value = .9; sfxBus.connect(master);
       musicBus = ctx.createGain(); musicBus.gain.value = .0; musicBus.connect(master);
     }
-    if (ctx.state === 'suspended') ctx.resume();
+    if (ctx.state !== 'running') ctx.resume().then(applyMode, () => {});   // così la musica parte già dal primo tocco
     applyMode();
   } catch (e) {}
 }

@@ -149,7 +149,7 @@
     const card = can.find(c => c.id === id);
     if (!card) return null;
     const lead = h.trick.length ? h.trick[0].card.s : null;
-    if (lead && card.s !== lead) for (let n = 1; n <= 13; n++) h.lacks[seat][lead + n] = 1;
+    if (!st.sim && lead && card.s !== lead) for (let n = 1; n <= 13; n++) h.lacks[seat][lead + n] = 1;
     if (card.s === lockedSuit(h) && card.s !== lead) h.broken = true;
     h.hands[seat].splice(h.hands[seat].indexOf(card), 1);
     h.trick.push({ seat, card });
@@ -169,8 +169,8 @@
     const h = st.hand;
     if (!can.length) {
       if (id) return null;
-      // chi passa non ha nessuna delle carte che si potevano attaccare
-      for (const s of SUITS) { const r = h.rows[s]; if (r) { h.lacks[seat][s + (r[0] - 1)] = 1; h.lacks[seat][s + (r[1] + 1)] = 1; } else h.lacks[seat][s + 7] = 1; }
+      // chi passa non ha nessuna delle carte che si potevano attaccare (nelle prove del computer non serve ricordarlo)
+      if (!st.sim) for (const s of SUITS) { const r = h.rows[s]; if (r) { h.lacks[seat][s + (r[0] - 1)] = 1; h.lacks[seat][s + (r[1] + 1)] = 1; } else h.lacks[seat][s + 7] = 1; }
       h.passed = seat; h.turn = next(seat);
       return { seat, card: null, end: null };
     }
