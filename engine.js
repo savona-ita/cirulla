@@ -339,7 +339,7 @@
   // livelli del computer: quanto rumore nella scelta, quanto teme di lasciare scope, se guarda le carte scoperte
   const LEVELS = {
     facile: { noise: 9, risk: 2, sweep: 6, peek: false, look: 0 },
-    normale: { noise: 3, risk: 6, sweep: 10, peek: false, look: 0 },
+    normale: { noise: 3, risk: 6, sweep: 10, peek: true, look: 0 },
     difficile: { noise: 0.2, risk: 12, sweep: 12, peek: true, look: 1 }
   };
   function chooseMove(st, seat, rnd, level) {

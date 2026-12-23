@@ -503,7 +503,7 @@ function deckPreview(k) {
   CardArt.setDeck(curK);
   return html;
 }
-const LEVEL_TIP = { facile: 'Gioca un po’ a caso e lascia spesso scope.', normale: 'Sta attento alle scope ma non guarda le tue carte scoperte.', difficile: 'Conta le carte, guarda quelle scoperte e calcola cosa ti lascia.' };
+const LEVEL_TIP = { facile: 'Gioca un po’ a caso e lascia spesso scope.', normale: 'Sta attento alle scope e tiene conto delle tue carte scoperte.', difficile: 'Conta le carte, guarda quelle scoperte e calcola cosa ti lascia.' };
 const ICON = {
   learn: '<svg viewBox="0 0 24 24"><path d="M12 4L2 9l10 5l10-5zM6 11.5V16c0 1.7 2.7 3 6 3s6-1.3 6-3v-4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
   rules: '<svg viewBox="0 0 24 24"><path d="M5 4h10l4 4v12H5z M9 11h6M9 15h6" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"/></svg>',
